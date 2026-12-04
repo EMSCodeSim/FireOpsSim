@@ -21,7 +21,11 @@ for row in ws.iter_rows(min_row=2):
     for cell in row: cell.alignment=Alignment(vertical='top',wrap_text=True)
     ws.row_dimensions[row[0].row].height=48
 ws.freeze_panes='C2'; ws.auto_filter.ref=ws.dimensions
-notes=wb.create_sheet('Read me'); notes.append(['Free planning aid; qualified local review required. Not accredited CE or proof of compliance.']); notes.append(['Optional department trial','https://responderroadmap.com/?source=starter-kit-2027']); notes.column_dimensions['A'].width=100; notes.column_dimensions['B'].width=65
+ws.print_title_rows='1:1'; ws.sheet_properties.pageSetUpPr.fitToPage=True
+ws.page_setup.orientation='landscape'; ws.page_setup.paperSize=ws.PAPERSIZE_A3
+ws.page_setup.fitToWidth=1; ws.page_setup.fitToHeight=0
+ws.print_options.horizontalCentered=True
+notes=wb.create_sheet('Read me'); notes.append(['Free planning aid; qualified local review required. Not accredited CE or proof of compliance.']); notes.append(['Optional department trial','https://responderroadmap.com/register?source=starter-kit-2027&utm_source=fireopssim&utm_medium=referral&utm_campaign=starter_kit_2027']); notes.column_dimensions['A'].width=100; notes.column_dimensions['B'].width=65
 wb.save(root/'2027-training-calendar.xlsx')
 assert load_workbook(root/'2027-training-calendar.xlsx').worksheets[0].max_row==53
 styles=getSampleStyleSheet()
@@ -33,7 +37,7 @@ def pdf(name,story):
     SimpleDocTemplate(str(root/name),pagesize=letter,rightMargin=36,leftMargin=36,topMargin=36,bottomMargin=40).build(story,onFirstPage=footer,onLaterPages=footer)
     assert (root/name).read_bytes().startswith(b'%PDF')
 notice='Free planning aid. Qualified instructor and medical direction review required where applicable. Not accredited CE, certification or proof of compliance.'
-cta='Optional department trial: https://responderroadmap.com/?source=starter-kit-2027'
+cta='Optional department trial: https://responderroadmap.com/register?source=starter-kit-2027&utm_source=fireopssim&utm_medium=referral&utm_campaign=starter_kit_2027'
 story=[p('2027 Fire & EMS Training Calendar','Title'),p(notice),p(cta)]
 for i in range(0,52,13):
     if i: story.append(PageBreak())
@@ -48,6 +52,27 @@ story=[p('2027 Fire & EMS Instructor Workbook','Title'),p(notice),p(cta)]
 intro=source.split('<h2>Implementation guide</h2>',1)[1].split('<h2>Blank session documentation</h2>',1)[0]
 story.append(p('Implementation guide','Heading2'))
 for s in re.findall(r'<li>(.*?)</li>',intro,re.S): story.append(p(clean(s)))
+story.append(PageBreak())
+story.append(p('Blank session documentation','Heading2'))
+blank=source.split('<h2>Blank session documentation</h2>',1)[1].split('<h2>Completed example (fictional)</h2>',1)[0]
+paragraphs=re.findall(r'<p>(.*?)</p>',blank,re.S)
+for s in paragraphs[:-1]: story.append(p(clean(s)))
+roster=Table([[p(x) for x in ['Member','Attendance','Observed result','Remediation / due date']]]+[['','','',''] for _ in range(8)],colWidths=[135,90,135,168],rowHeights=[30]+[32]*8)
+roster.setStyle(TableStyle([('GRID',(0,0),(-1,-1),.5,colors.grey),('VALIGN',(0,0),(-1,-1),'TOP')]))
+story.extend([roster,Spacer(1,12),p(clean(paragraphs[-1]))])
+story.append(PageBreak())
+story.append(p('Completed example (fictional)','Heading2'))
+example=source.split('<h2>Completed example (fictional)</h2>',1)[1].split('<h2>Individual skills evaluation checklist</h2>',1)[0]
+for s in re.findall(r'<p>(.*?)</p>',example,re.S): story.append(p(clean(s)))
+story.append(p('Individual skills evaluation checklist','Heading2'))
+check=source.split('<h2>Individual skills evaluation checklist</h2>',1)[1].split('<h2>52 weekly session planning sheets</h2>',1)[0]
+checkparas=re.findall(r'<p>(.*?)</p>',check,re.S)
+story.append(p(clean(checkparas[0])))
+criteria=[clean(x) for x in re.findall(r'<tr><td>(.*?)</td>',check,re.S)]
+assert len(criteria)==5
+ct=Table([[p('Observable item'),p('Result'),p('Evidence or notes')]]+[[p(x),'',''] for x in criteria],colWidths=[240,110,178],rowHeights=[28]+[48]*5)
+ct.setStyle(TableStyle([('GRID',(0,0),(-1,-1),.5,colors.grey),('VALIGN',(0,0),(-1,-1),'TOP')]))
+story.extend([ct,Spacer(1,12),p(clean(checkparas[-1]))])
 for a in articles:
     story.append(PageBreak())
     story.append(p(clean(re.search(r'<h3>(.*?)</h3>',a,re.S).group(1)),'Heading2'))
