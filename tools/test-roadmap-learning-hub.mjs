@@ -11,7 +11,7 @@ assert.equal(new Set(tiles).size,6);
 for(const id of tiles){
  assert(ids.has(id),'Missing section '+id);
  const section=html.match(new RegExp('<section[^>]*id="'+id+'"[^>]*>([\\s\\S]*?)</section>'))?.[1];
- assert(section&&section.includes('Practice tip:')&&section.includes('href="#top"'),'Incomplete section '+id);
+ assert(section&&section.includes('Practice tip:')&&section.includes('href="#categories"'),'Incomplete section '+id);
  assert((section.match(/href="\//g)||[]).length>=3,'Too few resources '+id);
 }
 for(const [,href] of html.matchAll(/href="([^"]+)"/g)){
