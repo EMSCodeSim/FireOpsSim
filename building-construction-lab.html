@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Building Construction Lab | FireOpsSim</title>
+<meta name="description" content="Explore structural components, fire exposure and possible failure mechanisms in a residential building with a self-paced firefighter training animation.">
+<link rel="canonical" href="https://fireopssim.com/building-construction-lab.html">
+<link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/site-shell.css"><script defer src="/site-shell.js"></script>
+<style>
+.lab{max-width:950px;margin:auto;padding:24px 16px 48px;color:#0f172a}.lab h1{font-size:clamp(2rem,5vw,3rem);line-height:1.15}.lab-player{background:#111827;color:#fff;border-radius:16px;padding:12px;overflow:hidden}.lab video{width:100%;display:block;max-height:75vh;background:#111827;object-fit:contain;aspect-ratio:554/456}.lab button{min-height:48px;border:0;border-radius:10px;background:#b91c1c;color:white;font:inherit;font-weight:700;padding:12px 20px;cursor:pointer}.lab button:focus-visible{outline:3px solid #fbbf24;outline-offset:3px}.lab-controls{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:12px}.lab-note{border-left:4px solid #b45309;background:#fffbeb;padding:16px;color:#422006}.lab li{margin:.5rem 0}.lab a{color:#991b1b}.lab-card{border:1px solid #cbd5e1;border-radius:12px;padding:16px;margin-top:20px}.lab-kicker{color:#b91c1c;font-weight:700;text-transform:uppercase;letter-spacing:.08em;font-size:.8rem}
+</style></head><body><main class="lab" id="main"><a href="/department-training.html">← Department Training</a>
+<p class="lab-kicker">Visual training lab · Building construction</p><h1>Building Construction Lab</h1>
+<p>See how fire exposure can affect structural members in a residential building. Watch the six-stage illustrated sequence at your own pace, or pause for crew discussion.</p>
+<section class="lab-player" aria-label="Building construction animation">
+<video id="lab-video" controls playsinline preload="metadata" aria-label="Six-stage building construction animation" aria-describedby="lab-transcript"><source src="/assets/building-construction-lab.mp4" type="video/mp4">Your browser does not support HTML video.</video>
+<div class="lab-controls"><button type="button" id="lab-play">Play animation</button><span id="lab-status" role="status">26 seconds · Plays once · No automatic replay</span></div>
+</section>
+<p class="lab-note"><strong>Training illustration only:</strong> Playback time is not fire exposure time or a collapse prediction. Failure can occur without visible sagging or other obvious warning signs. Construction, protection, loading, exposure and damage all matter. Follow department SOPs and incident command.</p>
+<section class="lab-card" id="lab-transcript"><h2>Six stages</h2><ol><li><strong>Structural components:</strong> Identify roof framing, floor and ceiling joists, studs, bearing walls and openings.</li><li><strong>Load paths and voids:</strong> Observe how loads transfer through supporting members and how concealed spaces may permit fire spread.</li><li><strong>Fire exposure:</strong> Heat and smoke impinge on the floor assembly above the illustrative first-floor fire.</li><li><strong>Structural weakening:</strong> Heating, charring and damage to connections may reduce load-carrying capacity.</li><li><strong>Possible deformation:</strong> Sagging is one possible indicator, not a prerequisite for collapse.</li><li><strong>Summary:</strong> Review floor and roof failure hazards and the potential loss of support.</li></ol></section>
+<section class="lab-card"><h2>Crew discussion</h2><ul><li>What structural members support the floors and roof?</li><li>What can concealed spaces hide from the crew?</li><li>Why is the absence of visible deformation not proof of structural stability?</li></ul><p>Related training: <a href="/fireground-decision-sim.html">Fireground Decision Simulator</a> · <a href="/drill-library.html">Drill Library</a>.</p></section>
+</main><script>
+const video=document.getElementById('lab-video'),button=document.getElementById('lab-play'),status=document.getElementById('lab-status');
+button.addEventListener('click',async()=>{if(!video.paused){video.pause();return;}if(video.ended)video.currentTime=0;try{await video.play();}catch{status.textContent='Playback unavailable. Try the video controls.';}});
+video.addEventListener('play',()=>{button.textContent='Pause animation';status.textContent='Playing · Pause any time';});
+video.addEventListener('pause',()=>{if(!video.ended){button.textContent=video.currentTime>0?'Resume animation':'Play animation';status.textContent='Paused · Resume when ready';}});
+video.addEventListener('ended',()=>{button.textContent='Play again';status.textContent='Complete · Select Play again to replay';});
+video.addEventListener('error',()=>{status.textContent='The animation file could not load. Read the six-stage transcript below.';});
+</script></body></html>
