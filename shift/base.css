@@ -1,0 +1,204 @@
+.fos,
+.fos-launch {
+  width: min(100% - 28px, 960px);
+  margin: 22px auto;
+  color: #14263d;
+  font:
+    16px/1.55 system-ui,
+    sans-serif;
+}
+.fos-launch,
+.fos section,
+.fos .mast,
+.fos fieldset {
+  padding: clamp(16px, 3vw, 30px);
+  background: white;
+  border: 1px solid #d3dfea;
+  border-radius: 18px;
+  margin-block: 16px;
+  min-width: 0;
+  display: flow-root;
+}
+.fos .mast {
+  background: linear-gradient(115deg, #101a2b, #233b56);
+  color: white;
+  display: flex;
+  align-items: center;
+  border-bottom: 5px solid #dc2626;
+}
+.fos .mast img {
+  width: clamp(68px, 18vw, 158px);
+  margin-left: auto;
+}
+.fos .mast :is(h1, p, a) {
+  color: white;
+  margin: 0.4rem 0;
+}
+.fos h1 {
+  font-size: clamp(1.65rem, 5vw, 3rem);
+  letter-spacing: -0.04em;
+  line-height: 1.05;
+}
+.fos h2,
+.fos-launch h2 {
+  font-size: clamp(1.32rem, 3vw, 1.9rem);
+  letter-spacing: -0.03em;
+  line-height: 1.2;
+  margin: 0 0 14px;
+}
+.fos :is(button, select, input:not([type="checkbox"]), textarea, .go),
+.fos-launch :is(button, a) {
+  font: 650 1rem/1.35 system-ui;
+  border-radius: 10px;
+  padding: 12px 15px;
+  background: #f0f5fa;
+  color: #14263d;
+  border: 1px solid #bfcedd;
+  min-height: 46px;
+  max-width: 100%;
+  cursor: pointer;
+  display: inline-block;
+  text-decoration: none;
+}
+.fos :is(button, .go):hover,
+.fos-launch :is(button, a):hover {
+  border-color: #b91c1c;
+}
+.fos .go,
+.fos button[aria-pressed="true"],
+.fos-launch .go {
+  background: #bc2125;
+  color: white;
+  border-color: #bc2125;
+}
+.fos button:disabled,
+.fos-launch button:disabled {
+  cursor: default;
+  opacity: 0.66;
+}
+.fos nav,
+.fos-launch nav,
+.fos .row,
+.fos-launch .row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+  margin: 12px 0;
+  align-items: center;
+}
+.fos .grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 235px), 1fr));
+  gap: 14px;
+}
+.fos label {
+  display: block;
+  font-weight: 650;
+  margin: 10px 0;
+}
+.fos select,
+.fos textarea,
+.fos input:not([type="checkbox"]) {
+  display: block;
+  width: 100%;
+  background: white;
+  cursor: auto;
+}
+.fos input[type="checkbox"] {
+  width: 21px;
+  height: 21px;
+  vertical-align: middle;
+  accent-color: #b91c1c;
+}
+.fos progress {
+  accent-color: #b91c1c;
+  width: 100%;
+}
+.fos :is(a, summary),
+.fos-launch summary {
+  color: #134f83;
+  font-weight: 700;
+  cursor: pointer;
+}
+.fos footer {
+  font-size: 0.91rem;
+  color: #435972;
+  padding: 1rem 0;
+}
+.fos .tag,
+.fos-launch .tag {
+  text-transform: uppercase;
+  font-weight: 800;
+  color: #a61720;
+  letter-spacing: 0.1em;
+  font-size: 0.79rem;
+}
+.fos .readout,
+.fos-launch .readout {
+  font-variant-numeric: tabular-nums;
+  font-size: 1.45rem;
+  font-weight: 800;
+}
+.fos .note,
+.fos-launch .note {
+  border-left: 4px solid #d7992b;
+  background: #fff7de;
+  padding: 14px;
+  margin-block: 15px;
+  color: #38290f;
+}
+.fos .pose,
+.fos-launch .pose {
+  float: right;
+  width: clamp(62px, 16vw, 116px);
+}
+.fos #work:focus {
+  outline: none;
+}
+.fos .wide,
+.fos-launch .wide {
+  display: block;
+  width: 100%;
+  text-align: left;
+  margin: 8px 0;
+}
+.fos img {
+  max-width: 100%;
+}
+@media print {
+  .fos :is(nav, button, footer, .mast img, .go),
+  .fos-launch {
+    display: none !important;
+  }
+  .fos .mast * {
+    color: black !important;
+  }
+}
+.rig {
+  position: relative;
+}
+.rig svg {
+  width: 100%;
+  display: block;
+}
+#bays {
+  position: absolute;
+  top: 43%;
+  left: 4%;
+  right: 3%;
+  display: grid;
+  grid-template-columns: 1.4fr repeat(4, 1fr);
+  gap: 3%;
+}
+#bays button {
+  padding: 2px;
+  font-size: clamp(0.76rem, 2.7vw, 1.1rem);
+  min-width: 0;
+}
+@media (max-width: 480px) {
+  #bays {
+    position: static;
+    gap: 3px;
+    margin: 6px 0;
+  }
+}
