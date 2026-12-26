@@ -1,0 +1,70 @@
+.scene360 {
+  aspect-ratio: 3/2;
+  background: url("/shift/residence.webp") 0 0/200% 200%;
+  transition: filter 0.5s;
+}
+#command label,
+#command select,
+#reviewLab textarea {
+  display: block;
+  width: 100%;
+  margin: 8px 0;
+  font: inherit;
+}
+#command :is(select, button),
+#reviewLab button {
+  font: inherit;
+  padding: 10px;
+  border-radius: 8px;
+  background: white;
+  color: #13263d;
+  border: 1px solid #a2b3c8;
+  min-height: 44px;
+  max-width: 100%;
+}
+#command button[aria-pressed="true"] {
+  background: #b91c1c;
+  color: white;
+}
+#command .angles {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  margin: 8px 0;
+}
+.traffic {
+  background: #102138;
+  color: #fff;
+  padding: 14px;
+  border-radius: 12px;
+}
+#command .traffic p {
+  color: white;
+}
+#reviewLab {
+  padding: 18px;
+  background: #eff6ff;
+  break-inside: avoid;
+}
+#command button:disabled {
+  opacity: 0.75;
+}
+@media print {
+  #reviewLab details {
+    display: none;
+  }
+}
+.sim .scene:has(#command:not([hidden])) {
+  display: block;
+}
+#command .angles button {
+  margin: 0;
+}
+#command[hidden],
+.scene-media[hidden] {
+  display: none !important;
+}
+.sim .decision,
+.sim .scene {
+  min-width: 0;
+}
