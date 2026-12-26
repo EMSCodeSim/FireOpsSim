@@ -1,0 +1,19 @@
+/* Keep the illustration in the introduction, clear of tools and controls. */
+.cinder {
+  float: right;
+  width: clamp(108px, 15vw, 172px);
+  height: auto;
+  margin: 0 0 8px 18px;
+  filter: drop-shadow(0 4px 5px rgb(0 0 0 / 22%));
+  pointer-events: none;
+}
+.home2-copy .cinder { width: min(24vw, 284px); }
+.df-explain .cinder { width: 58px; margin: 0 0 4px 10px; }
+.df-explain { display: flow-root; }
+@media (max-width: 760px) {
+  .cinder, .home2-copy .cinder { width: clamp(68px, 22vw, 116px); margin-left: 10px; }
+  .df-explain .cinder { width: 46px; }
+}
+@media print {
+  .cinder { display: none !important; }
+}
