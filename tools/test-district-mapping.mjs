@@ -124,3 +124,30 @@ assert.equal(addressResponse.status,200);
 assert.deepEqual(await addressResponse.json(),{entries:[{name:'Example',lat:39,lon:-104}]});
 assert.equal(addressResponse.headers.get('Cache-Control'),'no-store');
 console.log('Bounded same-origin geocoder handler passed');
+
+const {responseNetwork,responseScenarios}=await import('../js/district-mapping-response.js');
+const responseDistrict={...real,area:FRANKTOWN,profile:{polygon:[],landmarks:[]}};
+const responseNet=responseNetwork(responseDistrict);
+const demoQuestions=responseScenarios(responseNet,'demo-origin',()=>.37);
+assert.equal(demoQuestions.length,10);
+for(const q of demoQuestions){
+ assert.ok(q.station.demo);assert.ok(q.options.length>=2&&q.options.length<=4);
+ assert.equal(q.options.filter(o=>o.label===q.correct).length,1);
+ assert.ok(q.options.filter(o=>o.label!==q.correct).every(o=>!q.target.names.includes(o.last)));
+ assert.deepEqual(q.target.route.points[0],q.station.point);
+ assert.deepEqual(q.target.route.points.at(-1),q.target.point);
+ assert.ok(q.target.route.meters>0);
+}
+const station={id:'s',name:'Test station',type:'Fire station',...demoQuestions[0].station.point};
+const address={id:'a',name:'Verified test address',type:'Dispatch address',...demoQuestions[0].target.point};
+const disconnected={id:'d',name:'Out of map',type:'Dispatch address',lat:0,lon:0};
+const savedNet=responseNetwork({...responseDistrict,profile:{polygon:[],landmarks:[station,address,disconnected]}});
+assert.equal(savedNet.addresses.length,1);
+const savedQuestions=responseScenarios(savedNet,'s',()=>.37);
+assert.equal(savedQuestions[0].target.name,address.name);
+assert.ok(savedQuestions[0].target.address);
+assert.equal(savedQuestions[0].station.name,station.name);
+assert.deepEqual(responseScenarios(savedNet,'missing'),[]);
+const empty=responseNetwork({area:FRANKTOWN,roads:[],profile:{polygon:[],landmarks:[]}});
+assert.equal(empty.stations.length,0);
+console.log('Response drill: connected paths, demo and verified address dispatch, distractors and unavailable routes passed');
