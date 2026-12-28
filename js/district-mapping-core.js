@@ -55,3 +55,12 @@ export function score(questions, answers){
   return {correct,total:questions.length,answered:questions.filter((q,i)=>typeof answers[i]==='string').length,
     percent:questions.length?Math.round(correct/questions.length*100):0};
 }
+
+// Expand the visual context only; the original bounds remain the quiz authority.
+export function contextBoundsFor(area){
+  const b=boundsFor(area);
+  return {south:area.lat+2*(b.south-area.lat),north:area.lat+2*(b.north-area.lat),west:area.lon+2*(b.west-area.lon),east:area.lon+2*(b.east-area.lon)};
+}
+export function contextLabelVisible(key,target,answeredPractice=false){
+  return !target||key!==target||answeredPractice;
+}

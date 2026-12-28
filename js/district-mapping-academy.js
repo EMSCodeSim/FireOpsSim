@@ -1,6 +1,6 @@
-import {FRANKTOWN,boundsFor,queryFor,normalize,questionsFor,score} from './district-mapping-core.js';
+import {FRANKTOWN,boundsFor,queryFor,normalize,questionsFor,score,contextLabelVisible} from './district-mapping-core.js';
 import {imageryPoint,imageryUrls} from './district-mapping-imagery.js';
-import {loadRoadData} from './district-mapping-sources.js';
+import {loadRoadData,loadSurroundingRoadData} from './district-mapping-sources.js';
 import {TYPES,inside,validateBoundary,roadsWithin,streetsFor,validateProfile,districtQuestions,profileKey} from './district-mapping-builder.js';
 import {STATE_OPTIONS,requestLocation} from './district-mapping-location.js';
 import {responseNetwork,responseScenarios} from './district-mapping-response.js';
@@ -77,7 +77,7 @@ function hasQuestions(){return district&&districtQuestions(district,'mixed',1).l
 function refreshAvailability(){for(const id of ['practice','test'])$(id).disabled=!!edit||!hasQuestions();}
 function setDistrict(area,raw,loadedAt=new Date().toISOString(),save=true){
   const bounds=boundsFor(area), data=normalize(raw,bounds);
-  edit=null;selectedMark=null;district={area,bounds,...data,allRoads:data.roads,profile:loadProfile(area,bounds),loadedAt};
+  edit=null;selectedMark=null;district={area,bounds,...data,allRoads:data.roads,source:raw.source||'osm',contextRoads:null,contextStatus:'idle',profile:loadProfile(area,bounds),loadedAt};
   if(save){try{const serialized=JSON.stringify({area,raw,loadedAt});if(serialized.length>MAX_SIZE)throw Error();localStorage.setItem(CACHE,serialized);}catch{try{localStorage.removeItem(CACHE);}catch{} status('Map loaded, but could not be saved on this device.');}}
   fill(area); $('district').textContent=area.name;
   const census=raw.source==='tiger';
@@ -112,6 +112,20 @@ $('import').onchange=async e=>{
   catch(error){status('Import failed: '+error.message,true);}
   finally{setBusy(false);e.target.value='';}
 };
+function streetQuestion(){return phase==='playing'&&(mode==='practice'||mode==='test')&&questions[index]?.target?.kind==='street';}
+function canExploreMap(){return mode==='learn'||mode==='response'||streetQuestion();}
+function updateContextNote(){
+  if(!streetQuestion())return;
+  $('context-note').textContent=district.contextStatus==='ready'?'Wider surroundings loaded · outside roads are visual clues only.':district.contextStatus==='failed'?'Wider roads unavailable. You can still explore all roads from the loaded map.':'Loading surrounding road context… you can pan and zoom now.';
+}
+async function ensureContext(){
+  const loaded=district;
+  if(loaded.contextStatus!=='idle'){updateContextNote();return;}
+  loaded.contextStatus='loading';updateContextNote();
+  try{loaded.contextRoads=await loadSurroundingRoadData(loaded.area,loaded.source);loaded.contextStatus='ready';}
+  catch{loaded.contextStatus='failed';}
+  if(district===loaded&&streetQuestion()){updateContextNote();draw();}
+}
 function resetView(){view={x:0,y:0,zoom:1};draw();}
 function project(p){const b=district.bounds;return {x:(p.lon-b.west)/(b.east-b.west),y:(b.north-p.lat)/(b.north-b.south)};}
 function transform(p,w,h){const size=Math.min(w,h)*.91*view.zoom,q=project(p);return {x:w/2+(q.x-.5)*size+view.x,y:h/2+(q.y-.5)*size+view.y};}
@@ -121,7 +135,7 @@ function focusStreet(key){
   let minX=1,minY=1,maxX=0,maxY=0;
   for(const seg of segs)for(const p of seg){const q=project(p);minX=Math.min(minX,q.x);minY=Math.min(minY,q.y);maxX=Math.max(maxX,q.x);maxY=Math.max(maxY,q.y);}
   const size=Math.min(canvas.clientWidth,canvas.clientHeight)*.91;
-  const zoom=Math.min(3,Math.max(1,.65/Math.max(maxX-minX,maxY-minY,.14)));
+  const zoom=streetQuestion()?Math.max(.5,Math.min(.85,.7/Math.max(maxX-minX,maxY-minY,.14))):Math.min(3,Math.max(1,.65/Math.max(maxX-minX,maxY-minY,.14)));
   view={zoom,x:(.5-(minX+maxX)/2)*size*zoom,y:(.5-(minY+maxY)/2)*size*zoom};draw();
 }
 function focusPoint(p){
@@ -151,7 +165,7 @@ function draw(){
     }
   }
   ctx.lineJoin='round';ctx.lineCap='round';
-  for(const road of (edit?.kind==='boundary'?district.allRoads:district.roads)){const major=/^(motorway|trunk|primary|secondary|tertiary)$/.test(road.kind);path(road);ctx.strokeStyle=major?'#a38b68':'#aebbb5';ctx.lineWidth=major?5:3.2;ctx.stroke();ctx.strokeStyle=major?'#f8d893':'#fff';ctx.lineWidth=major?3.3:1.8;ctx.stroke();}
+  for(const road of (streetQuestion()?[...(district.contextRoads||[]),...district.allRoads]:edit?.kind==='boundary'?district.allRoads:district.roads)){const major=/^(motorway|trunk|primary|secondary|tertiary)$/.test(road.kind);path(road);ctx.strokeStyle=major?'#a38b68':'#aebbb5';ctx.lineWidth=major?5:3.2;ctx.stroke();ctx.strokeStyle=major?'#f8d893':'#fff';ctx.lineWidth=major?3.3:1.8;ctx.stroke();}
   const poly=edit?.kind==='boundary'?edit.points:district.profile.polygon;
   if(poly.length){
     ctx.beginPath();poly.forEach((p,i)=>{const q=transform(p,w,h);i?ctx.lineTo(q.x,q.y):ctx.moveTo(q.x,q.y);});
@@ -160,10 +174,10 @@ function draw(){
     if(edit?.kind==='boundary')for(const p of poly){const q=transform(p,w,h);ctx.beginPath();ctx.arc(q.x,q.y,5,0,2*Math.PI);ctx.fillStyle='#1559c5';ctx.fill();}
   }
   if(target){for(const road of district.roads.filter(r=>r.key===target)){path(road);ctx.strokeStyle='#fff';ctx.lineWidth=8;ctx.stroke();ctx.strokeStyle='#1559c5';ctx.lineWidth=5.5;ctx.stroke();}}
-  if(mode==='learn'||mode==='response'||(mode==='practice'&&answers[index]!==undefined)){
+  if(mode==='learn'||mode==='response'||streetQuestion()||(mode==='practice'&&answers[index]!==undefined)){
     const occupied=[];ctx.font='600 12px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';
     const entries=[...labels].sort(([a,av],[z,zv])=>a===target?-1:z===target?1:zv.len-av.len);
-    for(const [key,l] of entries){const width=ctx.measureText(l.label).width+10, rect={x:l.x-width/2,y:l.y-9,w:width,h:19};
+    for(const [key,l] of entries){if(streetQuestion()&&!contextLabelVisible(key,target,mode==='practice'&&answers[index]!==undefined))continue;const width=ctx.measureText(l.label).width+10, rect={x:l.x-width/2,y:l.y-9,w:width,h:19};
       if(rect.x<3||rect.x+width>w-3||occupied.some(r=>r.x<rect.x+rect.w&&r.x+r.w>rect.x&&r.y<rect.y+rect.h&&r.y+r.h>rect.y))continue;
       occupied.push(rect);ctx.fillStyle=key===target?'#1559c5':'rgba(255,255,255,.94)';ctx.fillRect(rect.x,rect.y,rect.w,rect.h);ctx.fillStyle=key===target?'#fff':'#23384b';ctx.fillText(l.label,l.x,l.y);
     }
@@ -182,12 +196,18 @@ function draw(){
   }else if(mode==='learn'){
     for(const mark of district.profile.landmarks)if(inside(mark,district.profile.polygon)||mark.id===selectedMark)marker(mark,mark.id===selectedMark?mark.name:'',mark.id===selectedMark);
     if(edit?.kind==='landmark'&&edit.point)marker(edit.point,'New location',true);
+  }else if(streetQuestion()){
+    for(const mark of district.profile.landmarks){
+      if(mark.type==='Dispatch address'||mark.name.toLocaleLowerCase().includes(target))continue;
+      const p=transform(mark,w,h);if(p.x<12||p.x>w-12||p.y<35||p.y>h-12)continue;
+      marker(mark,mark.name,false);
+    }
   }else if(current?.point)marker(current.point,mode==='practice'&&answers[index]!==undefined?current.label:'',true);
 }
-function zoom(factor){if(mode!=='learn'&&mode!=='response')return;const old=view.zoom;view.zoom=Math.min(12,Math.max(1,old*factor));view.x*=view.zoom/old;view.y*=view.zoom/old;draw();}
-$('zoom-in').onclick=()=>zoom(1.5);$('zoom-out').onclick=()=>zoom(1/1.5);$('reset-map').onclick=()=>{selected=null;selectedMark=null;resetView();configureImagery('road');};
-canvas.addEventListener('keydown',e=>{if(mode!=='learn'&&mode!=='response')return;const moves={ArrowLeft:[30,0],ArrowRight:[-30,0],ArrowUp:[0,30],ArrowDown:[0,-30]};if(moves[e.key]){e.preventDefault();view.x+=moves[e.key][0];view.y+=moves[e.key][1];draw();}});
-canvas.addEventListener('pointerdown',e=>{if(mode!=='learn'&&mode!=='response')return;pointer={x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY,moved:false};canvas.setPointerCapture(e.pointerId);});
+function zoom(factor){if(!canExploreMap())return;const old=view.zoom;view.zoom=Math.min(12,Math.max(streetQuestion()?0.4:1,old*factor));view.x*=view.zoom/old;view.y*=view.zoom/old;draw();}
+$('zoom-in').onclick=()=>zoom(1.5);$('zoom-out').onclick=()=>zoom(1/1.5);$('reset-map').onclick=()=>{if(streetQuestion()){focusStreet(questions[index].target.key);return;}selected=null;selectedMark=null;resetView();configureImagery('road');};
+canvas.addEventListener('keydown',e=>{if(!canExploreMap())return;const moves={ArrowLeft:[30,0],ArrowRight:[-30,0],ArrowUp:[0,30],ArrowDown:[0,-30]};if(moves[e.key]){e.preventDefault();view.x+=moves[e.key][0];view.y+=moves[e.key][1];draw();}});
+canvas.addEventListener('pointerdown',e=>{if(!canExploreMap())return;pointer={x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY,moved:false};canvas.setPointerCapture(e.pointerId);});
 canvas.addEventListener('pointermove',e=>{if(!pointer)return;if(Math.hypot(e.clientX-pointer.startX,e.clientY-pointer.startY)>7)pointer.moved=true;if(pointer.moved){view.x+=e.clientX-pointer.x;view.y+=e.clientY-pointer.y;draw();}pointer.x=e.clientX;pointer.y=e.clientY;});
 canvas.addEventListener('pointerup',e=>{if(edit&&pointer&&!pointer.moved){const r=canvas.getBoundingClientRect();placeEditPoint(fromCanvas(e.clientX-r.left,e.clientY-r.top));}pointer=null;});
 for(const event of ['pointercancel','lostpointercapture'])canvas.addEventListener(event,()=>{pointer=null;});
@@ -206,7 +226,7 @@ function selectMode(next){
   responseItems=[];responseAnswers=[];responseIndex=0;responseRevealed=false;deadline=0;
   canvas.style.touchAction=mode==='learn'||mode==='response'?'none':'pan-y';canvas.tabIndex=mode==='learn'||mode==='response'?0:-1;
   show('response-setup',mode==='response');show('response-dispatch',false);show('response-quiz',false);show('response-results',false);
-  show('results',false);show('start-panel',mode==='practice'||mode==='test');show('activity',mode==='learn');show('learn-panel',mode==='learn');show('builder',mode==='learn');show('quiz',false);show('map-tools',mode==='learn');
+  show('context-note',false);show('results',false);show('start-panel',mode==='practice'||mode==='test');show('activity',mode==='learn');show('learn-panel',mode==='learn');show('builder',mode==='learn');show('quiz',false);show('map-tools',mode==='learn');
   configureImagery('road');
   if(mode==='learn'){$('map-instructions').textContent='Street names are visible. Drag to pan, zoom or select a street below.';$('search').value='';renderStreetList();renderLandmarks();resetView();}
   else if(mode==='response'){prepareResponse();}
@@ -226,7 +246,10 @@ function renderQuestion(){
   $('answers').replaceChildren();$('feedback').textContent='';$('next').disabled=true;$('next').textContent=index===questions.length-1?'Finish session':'Next question';
   for(const choice of question.choices){const el=button(choice.label,()=>choose(choice.key));el.dataset.key=choice.key;$('answers').append(el);}
   $('question-prompt').textContent=question.target.kind==='intersection'?'Which pair of roads meets at the blue marker?':question.target.kind==='landmark'?'Identify the station or landmark at the blue marker.':'Identify the blue highlighted street.';
-  $('map-instructions').textContent=question.target.kind==='street'?'Street names are hidden. Identify the road highlighted in blue.':'Location labels are hidden. Identify the blue marker.';
+  $('map-instructions').textContent=question.target.kind==='street'?'Identify the blue street. Nearby road names and saved landmarks are clues; only the answer street is hidden. Pan or zoom for context.':'Location labels are hidden. Identify the blue marker.';
+  show('map-tools',streetQuestion());show('context-note',streetQuestion());
+  canvas.style.touchAction=streetQuestion()?'none':'pan-y';canvas.tabIndex=streetQuestion()?0:-1;
+  if(streetQuestion())ensureContext();
   if(question.target.point)focusPoint(question.target.point);else focusStreet(question.target.key);
 }
 function choose(key){
@@ -387,7 +410,7 @@ function renderQuestionType(){
   const n=districtQuestions(district,select.value).length;
   $('start').disabled=!n;
   $('start-title').textContent=mode==='practice'?'District knowledge practice':'Timed district knowledge test';
-  $('start-info').textContent=n?(mode==='practice'?n+' randomized questions. Get feedback immediately after each answer.':n+' randomized questions · '+n+' minute'+(n===1?'':'s')+' total. Names and feedback remain hidden until completion.'):'Add more verified locations or load a larger training area. Each question type needs at least four distinct answers.';
+  $('start-info').textContent=n?(mode==='practice'?n+' randomized questions. Get feedback immediately after each answer.':n+' randomized questions · '+n+' minute'+(n===1?'':'s')+' total. Street answers and feedback remain hidden until completion; nearby road names are shown as clues.'):'Add more verified locations or load a larger training area. Each question type needs at least four distinct answers.';
 }
 $('question-type').onchange=renderQuestionType;
 function prepareResponse(){
