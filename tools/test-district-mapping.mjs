@@ -166,7 +166,7 @@ await assert.rejects(deviceLocation(null,5),/unavailable/);
 await assert.rejects(deviceLocation({getCurrentPosition(){}},5,10),/timed out/);
 console.log('One-shot GPS coordinates, accuracy, permission, unavailable and timeout tests passed');
 
-const {contextBoundsFor,contextLabelVisible}=await import('../js/district-mapping-core.js');
+const {contextBoundsFor}=await import('../js/district-mapping-core.js');
 const {loadSurroundingRoadData}=await import('../js/district-mapping-sources.js');
 const wide=contextBoundsFor(FRANKTOWN);
 assert.ok(Math.abs((wide.north-wide.south)-2*(bounds.north-bounds.south))<1e-8);
@@ -179,8 +179,5 @@ const roadsWide=await loadSurroundingRoadData(FRANKTOWN,'osm',async url=>{
  return {ok:true,json:async()=>extended};
 });
 assert.ok(roadsWide.some(r=>r.label==='Outer context road'));
-assert.equal(contextLabelVisible('oak','oak'),false);
-assert.equal(contextLabelVisible('elm','oak'),true);
-assert.equal(contextLabelVisible('oak','oak',true),true);
 await assert.rejects(loadSurroundingRoadData(FRANKTOWN,'osm',async()=>({ok:false})));
-console.log('Wider visual-only road context, target-label hiding and provider failure tests passed');
+console.log('Wider visual-only road context, provider failure tests passed');

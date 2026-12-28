@@ -106,6 +106,7 @@ try:
             assert page.locator("#map").evaluate("(c)=>c.width>0&&c.height>0")
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
             assert not imagery_requests
+            assert "Test Elm" in page.evaluate("window.mapLabels")
             if configured:
                 expect(page.locator("#satellite-view")).to_be_visible()
                 page.locator("#satellite-view").click()
@@ -142,11 +143,18 @@ try:
             page.locator("#zoom-out").click()
             page.locator("#zoom-out").click()
             expect(page.locator("#context-note")).to_contain_text("Wider surroundings loaded")
-            assert page.evaluate("window.mapLabels.includes('Outer Context Road')")
+            # The unique gold major road is outside the district: verify the
+            # extended geometry is actually painted, without its street label.
+            assert page.locator("#map").evaluate("""c=>{
+                const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;
+                for(let i=0;i<d.length;i+=4)if(d[i]===248&&d[i+1]===216&&d[i+2]===147)return true;
+                return false;
+            }""")
+            assert page.evaluate("window.mapLabels") == []
             page.locator("#zoom-in").click()
             page.locator("#reset-map").click()
             labels=page.evaluate("window.mapLabels")
-            assert any(label.startswith("Test ") for label in labels),labels
+            assert labels == [],labels
             for _ in range(5):
                 expect(page.locator("#answers button")).to_have_count(4)
                 before=page.evaluate("window.mapLabels")
@@ -154,7 +162,9 @@ try:
                 page.locator("#answers button").first.click()
                 expect(page.locator("#feedback")).to_contain_text("highlighted street")
                 correct=page.locator("#answers [data-correct=true]").inner_text()
-                assert correct not in before,(correct,before)
+                assert before == [],before
+                assert page.evaluate("window.mapLabels") == []
+                assert correct in page.locator("#feedback").inner_text()
                 expect(page.locator("#answers [data-correct=true]")).to_have_count(1)
                 page.locator("#next").click()
             expect(page.locator("#results")).to_be_visible()
@@ -163,8 +173,13 @@ try:
             page.clock.install()
             page.locator("#start").click()
             expect(page.locator("#timer")).to_be_visible()
+            expect(page.locator("#map-instructions")).to_contain_text("Street names are hidden")
+            assert page.evaluate("window.mapLabels") == []
+            page.locator("#zoom-out").click()
+            assert page.evaluate("window.mapLabels") == []
             page.locator("#answers button").first.click()
             expect(page.locator("#feedback")).to_have_text("Answer recorded.")
+            assert page.evaluate("window.mapLabels") == []
             expect(page.locator("#answers [data-correct=true]")).to_have_count(0)
             page.clock.fast_forward(301000)
             expect(page.locator("#score-detail")).to_contain_text("Time expired")
