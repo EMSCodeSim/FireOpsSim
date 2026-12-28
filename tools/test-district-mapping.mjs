@@ -22,3 +22,22 @@ for(let i=0;i<50;i++){
  assert.deepEqual(score(q,[q[0].target.key]),{correct:1,total:5,answered:1,percent:20});
 }
 console.log('District mapping core tests passed');
+
+const {imageryPoint,imageryUrls}=await import('../js/district-mapping-imagery.js');
+const center=imageryPoint(FRANKTOWN);
+assert.equal(center.lat,FRANKTOWN.lat);
+const selectedPoint=imageryPoint(FRANKTOWN,map.roads,'elm');
+assert.ok(Math.abs(selectedPoint.lat-(FRANKTOWN.lat+.001))<1e-8);
+assert.ok(selectedPoint.lon>=bounds.west&&selectedPoint.lon<=bounds.east);
+const links=imageryUrls(selectedPoint);
+assert.equal(new URL(links.satellite).searchParams.get('basemap'),'satellite');
+assert.equal(new URL(links.street).searchParams.get('map_action'),'pano');
+assert.equal(new URL(links.street).searchParams.get('viewpoint'),selectedPoint.lat.toFixed(6)+','+selectedPoint.lon.toFixed(6));
+assert.equal(links.embedStreet,null);assert.equal(links.embedSatellite,null);
+const embedded=imageryUrls(selectedPoint,'fixture-only-not-a-real-key');
+assert.equal(new URL(embedded.embedSatellite).pathname,'/maps/embed/v1/view');
+assert.equal(new URL(embedded.embedSatellite).searchParams.get('maptype'),'satellite');
+assert.equal(new URL(embedded.embedStreet).pathname,'/maps/embed/v1/streetview');
+assert.ok(!embedded.street.includes('fixture-only'));
+assert.throws(()=>imageryUrls({lat:NaN,lon:0,zoom:15}));
+console.log('District imagery URL and selected-road tests passed');

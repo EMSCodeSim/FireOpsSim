@@ -22,6 +22,7 @@
 </div>
 <p class="dm-small">To find coordinates, open <a target="_blank" rel="noopener" href="https://www.openstreetmap.org/">OpenStreetMap</a> and select a location to find its latitude and longitude. Only the selected map bounds are sent to the public map-data service.</p>
 <div class="dm-actions"><button class="dm-primary" id="load" type="submit">Load district streets</button><button id="preset" type="button">Franktown preset</button><button id="clear" type="button">Clear saved map</button></div>
+<div class="dm-actions dm-setup-imagery" aria-label="Explore the configured area"><a id="setup-satellite" class="dm-view-link" target="_blank" rel="noopener noreferrer">Satellite View ↗</a><a id="setup-street" class="dm-view-link" target="_blank" rel="noopener noreferrer">Street View ↗</a></div><p class="dm-small">Explore this area in Google Maps without loading the district first. Street View depends on local imagery coverage.</p>
 <p class="dm-small">If the map service is unavailable, <button id="export-query" type="button">Open area query in Overpass Turbo</button>, run it, then export the raw data as JSON and import it here. <label class="dm-import">Import map data<input id="import" type="file" accept=".json,application/json"></label></p>
 </form></details>
 <p id="status" class="dm-status" role="status">Load a training area to get started.</p>
@@ -29,8 +30,23 @@
 <div class="dm-top"><div><h2 id="district"></h2><p id="data-note" class="dm-small"></p></div><div class="dm-modes" role="group" aria-label="Training mode"><button id="learn" aria-pressed="true">Learn</button><button id="practice" aria-pressed="false">Practice</button><button id="test" aria-pressed="false">Test</button></div></div>
 <div id="start-panel" hidden><h3 id="start-title"></h3><p id="start-info"></p><button id="start" class="dm-primary">Start</button></div>
 <div id="activity">
+<div id="imagery-tools" class="dm-imagery-tools" hidden>
+  <div class="dm-actions" role="group" aria-label="Map views">
+    <button id="road-view" type="button" aria-pressed="true">Street Map</button>
+    <button id="satellite-view" type="button" aria-pressed="false" hidden>Satellite View</button>
+    <button id="street-view" type="button" aria-pressed="false" hidden>Street View</button>
+    <a class="dm-view-link" id="satellite-link" target="_blank" rel="noopener noreferrer">Satellite View ↗</a>
+    <a class="dm-view-link" id="street-link" target="_blank" rel="noopener noreferrer">Street View ↗</a>
+  </div>
+  <p id="imagery-note" class="dm-small" role="status"></p>
+</div>
 <div class="dm-map-head"><p id="map-instructions">Street names are visible. Zoom in to read labels.</p><div id="map-tools" class="dm-actions" role="group" aria-label="Map controls"><button id="zoom-out" aria-label="Zoom out">−</button><button id="zoom-in" aria-label="Zoom in">+</button><button id="reset-map">Reset map</button></div></div>
-<div class="dm-map"><canvas id="map" role="img" aria-label="Road map with north at the top"></canvas><div class="dm-north" aria-hidden="true">↑ N</div><a class="dm-credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors · ODbL</a></div>
+<div class="dm-map" id="road-map"><canvas id="map" role="img" aria-label="Road map with north at the top"></canvas><div class="dm-north" aria-hidden="true">↑ N</div><a class="dm-credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors · ODbL</a></div>
+<div id="imagery-frame-container" class="dm-imagery-frame" hidden>
+  <iframe id="imagery-frame" title="Training area imagery" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+  <div class="dm-actions"><a class="dm-view-link" id="imagery-external" target="_blank" rel="noopener noreferrer">Open in Google Maps ↗</a></div>
+  <p class="dm-small">Imagery is provided by Google and may be incomplete or outdated. Verify coverage and local procedures.</p>
+</div>
 <div id="learn-panel"><label>Find a street<input id="search" type="search" placeholder="Search loaded street names"></label><div id="street-list" class="dm-streets" aria-label="Street list"></div></div>
 <div id="quiz" hidden><div class="dm-top"><strong id="progress"></strong><span id="timer" hidden aria-label="Time remaining"></span></div><h3>Identify the blue highlighted street.</h3><div id="answers" class="dm-answers"></div><p id="feedback" role="status"></p><div class="dm-actions"><button id="next" class="dm-primary" disabled>Next question</button><button id="finish">End session</button></div></div>
 </div>

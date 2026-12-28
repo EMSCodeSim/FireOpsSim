@@ -1,8 +1,10 @@
 import {FRANKTOWN,boundsFor,queryFor,normalize,questionsFor,score} from './district-mapping-core.js';
+import {imageryPoint,imageryUrls} from './district-mapping-imagery.js';
+import {embedKey} from './district-mapping-imagery-config.js';
 const $=id=>document.getElementById(id), show=(id,value)=>{$(id).hidden=!value;};
 const CACHE='fos-district-map-v1', MAX_SIZE=4_000_000;
 let district=null, mode='learn', phase='idle', questions=[], answers=[], index=0, deadline=0, timerId, selected=null, busy=false;
-let view={x:0,y:0,zoom:1}, pointer=null;
+let view={x:0,y:0,zoom:1}, pointer=null, imageryMode='road';
 const canvas=$('map'), ctx=canvas.getContext('2d');
 function status(message,error=false){$('status').textContent=message;$('status').dataset.error=String(error);}
 function formArea(){
@@ -11,7 +13,46 @@ function formArea(){
   const area={name,lat:$('lat').valueAsNumber,lon:$('lon').valueAsNumber,km:$('km').valueAsNumber};
   boundsFor(area);return area;
 }
-function fill(area){$('area-name').value=area.name;$('lat').value=area.lat;$('lon').value=area.lon;$('km').value=area.km;}
+function setLink(id,url){
+  const el=$(id);
+  if(url){el.href=url;el.removeAttribute('aria-disabled');el.removeAttribute('tabindex');}
+  else{el.removeAttribute('href');el.setAttribute('aria-disabled','true');el.tabIndex=-1;}
+}
+function updateSetupImagery(){
+  let urls=null;
+  try{urls=imageryUrls(imageryPoint(formArea()));}catch{}
+  setLink('setup-satellite',urls?.satellite);setLink('setup-street',urls?.street);
+}
+function fill(area){$('area-name').value=area.name;$('lat').value=area.lat;$('lon').value=area.lon;$('km').value=area.km;updateSetupImagery();}
+$('area-form').addEventListener('input',updateSetupImagery);
+updateSetupImagery();
+function configureImagery(next='road'){
+  imageryMode=mode==='learn'&&embedKey?next:'road';
+  const isLearn=mode==='learn', embedded=isLearn&&imageryMode!=='road';
+  show('imagery-tools',isLearn);show('road-map',!embedded);show('imagery-frame-container',embedded);show('map-tools',isLearn&&!embedded);
+  show('map-instructions',!embedded);
+  show('satellite-view',!!embedKey);show('street-view',!!embedKey);
+  show('satellite-link',!embedKey);show('street-link',!embedKey);
+  for(const [id,value] of [['road-view','road'],['satellite-view','satellite'],['street-view','street']])$(id).setAttribute('aria-pressed',String(imageryMode===value));
+  if(!isLearn||!district){$('imagery-frame').removeAttribute('src');return;}
+  const point=imageryPoint(district.area,district.roads,selected),urls=imageryUrls(point,embedKey);
+  const selectedName=district.streets.find(street=>street.key===selected)?.label;
+  setLink('satellite-link',urls.satellite);setLink('street-link',urls.street);
+  $('imagery-note').textContent=(selectedName?'Selected: '+selectedName+'. ':'Showing the training area center. ')+(embedKey?'Choose an imagery view.':'Google Maps imagery opens in a new tab; no API key required.');
+  if(embedded){
+    const street=imageryMode==='street', title=street?'Street View':'Satellite View';
+    const src=street?urls.embedStreet:urls.embedSatellite;
+    if($('imagery-frame').getAttribute('src')!==src)$('imagery-frame').setAttribute('src',src);
+    $('imagery-frame').title=title+' — '+(selectedName||district.area.name);
+    setLink('imagery-external',street?urls.street:urls.satellite);
+  }else{
+    $('imagery-frame').removeAttribute('src');setLink('imagery-external',null);
+    if(selected)focusStreet(selected);else draw();
+  }
+}
+$('road-view').onclick=()=>configureImagery('road');
+$('satellite-view').onclick=()=>configureImagery('satellite');
+$('street-view').onclick=()=>configureImagery('street');
 function setBusy(value){busy=value;for(const id of ['load','preset','clear','import','export-query']) $(id).disabled=value;}
 function setDistrict(area,raw,loadedAt=new Date().toISOString(),save=true){
   const bounds=boundsFor(area), data=normalize(raw,bounds);
@@ -42,7 +83,7 @@ $('preset').onclick=()=>{fill(FRANKTOWN);status('Franktown preset selected. Load
 $('clear').onclick=()=>{
   if(phase==='playing')return;
   try{localStorage.removeItem(CACHE);}catch{}
-  district=null;show('work',false);$('setup').open=true;status('Saved map cleared.');
+  district=null;$('imagery-frame').removeAttribute('src');show('work',false);$('setup').open=true;status('Saved map cleared.');
 };
 $('export-query').onclick=()=>{try{const query=queryFor(boundsFor(formArea()));window.open('https://overpass-turbo.eu/?Q='+encodeURIComponent(query),'_blank','noopener,noreferrer');}catch(error){status(error.message,true);}};
 $('import').onchange=async e=>{
@@ -92,14 +133,14 @@ function draw(){
   }
 }
 function zoom(factor){if(mode!=='learn')return;const old=view.zoom;view.zoom=Math.min(12,Math.max(1,old*factor));view.x*=view.zoom/old;view.y*=view.zoom/old;draw();}
-$('zoom-in').onclick=()=>zoom(1.5);$('zoom-out').onclick=()=>zoom(1/1.5);$('reset-map').onclick=()=>{selected=null;resetView();};
+$('zoom-in').onclick=()=>zoom(1.5);$('zoom-out').onclick=()=>zoom(1/1.5);$('reset-map').onclick=()=>{selected=null;resetView();configureImagery('road');};
 canvas.addEventListener('keydown',e=>{if(mode!=='learn')return;const moves={ArrowLeft:[30,0],ArrowRight:[-30,0],ArrowUp:[0,30],ArrowDown:[0,-30]};if(moves[e.key]){e.preventDefault();view.x+=moves[e.key][0];view.y+=moves[e.key][1];draw();}});
 canvas.addEventListener('pointerdown',e=>{if(mode!=='learn')return;pointer={x:e.clientX,y:e.clientY};canvas.setPointerCapture(e.pointerId);});
 canvas.addEventListener('pointermove',e=>{if(!pointer)return;view.x+=e.clientX-pointer.x;view.y+=e.clientY-pointer.y;pointer={x:e.clientX,y:e.clientY};draw();});
 for(const event of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(event,()=>{pointer=null;});
 new ResizeObserver(()=>draw()).observe(canvas);
 function button(label,action){const el=document.createElement('button');el.type='button';el.textContent=label;el.onclick=action;return el;}
-function renderStreetList(){const value=$('search').value.trim().toLowerCase(),list=$('street-list');list.replaceChildren();const matches=district.streets.filter(s=>s.label.toLowerCase().includes(value));for(const street of matches)list.append(button(street.label,()=>{selected=street.key;focusStreet(selected);}));if(!matches.length)list.textContent='No matching street names.';}
+function renderStreetList(){const value=$('search').value.trim().toLowerCase(),list=$('street-list');list.replaceChildren();const matches=district.streets.filter(s=>s.label.toLowerCase().includes(value));for(const street of matches)list.append(button(street.label,()=>{selected=street.key;configureImagery(imageryMode);}));if(!matches.length)list.textContent='No matching street names.';}
 $('search').oninput=renderStreetList;
 function lockSession(locked){
   for(const id of ['learn','practice','test'])$(id).disabled=locked||(id!=='learn'&&district.streets.length<4);
@@ -110,6 +151,7 @@ function selectMode(next){
   clearInterval(timerId);mode=next;phase='idle';selected=null;answers=[];questions=[];index=0;
   for(const id of ['learn','practice','test'])$(id).setAttribute('aria-pressed',String(id===mode));
   canvas.style.touchAction=mode==='learn'?'none':'pan-y';canvas.tabIndex=mode==='learn'?0:-1;show('results',false);show('start-panel',mode!=='learn');show('activity',mode==='learn');show('learn-panel',mode==='learn');show('quiz',false);show('map-tools',mode==='learn');
+  configureImagery('road');
   if(mode==='learn'){$('map-instructions').textContent='Street names are visible. Drag to pan, zoom or select a street below.';$('search').value='';renderStreetList();resetView();}
   else{const n=Math.min(district.streets.length,10);$('start-title').textContent=mode==='practice'?'Street identification practice':'Timed district knowledge test';$('start-info').textContent=mode==='practice'?n+' randomized street questions. Get feedback immediately after each answer.':n+' randomized street questions · '+n+' minute'+(n===1?'':'s')+' total. Names and feedback remain hidden until completion.';}
 }
