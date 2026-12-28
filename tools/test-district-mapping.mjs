@@ -165,3 +165,22 @@ await assert.rejects(deviceLocation({getCurrentPosition(ok,fail){fail({code:3});
 await assert.rejects(deviceLocation(null,5),/unavailable/);
 await assert.rejects(deviceLocation({getCurrentPosition(){}},5,10),/timed out/);
 console.log('One-shot GPS coordinates, accuracy, permission, unavailable and timeout tests passed');
+
+const {contextBoundsFor,contextLabelVisible}=await import('../js/district-mapping-core.js');
+const {loadSurroundingRoadData}=await import('../js/district-mapping-sources.js');
+const wide=contextBoundsFor(FRANKTOWN);
+assert.ok(Math.abs((wide.north-wide.south)-2*(bounds.north-bounds.south))<1e-8);
+const outerRoad={type:'way',tags:{name:'Outer context road',highway:'residential'},geometry:[{lat:(wide.north+bounds.north)/2,lon:bounds.west},{lat:(wide.north+bounds.north)/2,lon:bounds.east}]};
+const extended={elements:[...elements,outerRoad]};
+assert.ok(!normalize(extended,bounds).streets.some(s=>s.label==='Outer context road'));
+const roadsWide=await loadSurroundingRoadData(FRANKTOWN,'osm',async url=>{
+ assert.match(url,/overpass-api/);
+ assert.ok(decodeURIComponent(url).includes(wide.north.toFixed(6)));
+ return {ok:true,json:async()=>extended};
+});
+assert.ok(roadsWide.some(r=>r.label==='Outer context road'));
+assert.equal(contextLabelVisible('oak','oak'),false);
+assert.equal(contextLabelVisible('elm','oak'),true);
+assert.equal(contextLabelVisible('oak','oak',true),true);
+await assert.rejects(loadSurroundingRoadData(FRANKTOWN,'osm',async()=>({ok:false})));
+console.log('Wider visual-only road context, target-label hiding and provider failure tests passed');

@@ -24,6 +24,7 @@ try:
             page = browser.new_page(viewport={"width": width, "height": 900})
             fail = [False]
             imagery_requests = []
+            context_requests = []
             def route(r):
                 if configured and r.request.url == BASE+"/js/district-mapping-imagery-config.js":
                     r.fulfill(content_type="text/javascript", body='export const embedKey="fixture-only-not-a-real-key";')
@@ -36,10 +37,22 @@ try:
                     imagery_requests.append(r.request.url)
                     r.fulfill(content_type="text/html", body="<h1>Offline imagery fixture</h1>")
                 elif r.request.url.startswith("https://overpass-api.de/api/interpreter"):
-                    r.fulfill(status=503 if fail[0] else 200, content_type="application/json", body=json.dumps(fixture), headers={"Access-Control-Allow-Origin": "*"})
+                    # Context requests have twice the training area width; return a road outside the 6km assessment area.
+                    import re
+                    q=parse_qs(urlparse(r.request.url).query)["data"][0]
+                    match=re.search(r'\(([-\d.]+),([-\d.]+),([-\d.]+),([-\d.]+)\)',q)
+                    extended=bool(match and float(match[3])-float(match[1])>.08)
+                    if extended: context_requests.append(q)
+                    raw={"elements":fixture["elements"]+([{"type":"way","tags":{"name":"Outer Context Road","highway":"primary"},"geometry":[{"lat":39.43,"lon":-104.78},{"lat":39.43,"lon":-104.72}]}] if extended else [])}
+                    r.fulfill(status=503 if fail[0] else 200, content_type="application/json", body=json.dumps(raw), headers={"Access-Control-Allow-Origin": "*"})
                 else: r.abort()
             page.route("**/*", route)
-            page.add_init_script("localStorage.setItem('fos-stage-prompt-seen-v1','1')")
+            page.add_init_script("""localStorage.setItem('fos-stage-prompt-seen-v1','1');
+                window.mapLabels=[];const proto=CanvasRenderingContext2D.prototype;
+                const origTransform=proto.setTransform,origText=proto.fillText;
+                proto.setTransform=function(...args){if(this.canvas.id==='map')window.mapLabels=[];return origTransform.apply(this,args)};
+                proto.fillText=function(text,...args){if(this.canvas.id==='map')window.mapLabels.push(text);return origText.call(this,text,...args)};
+            """)
             errors = []
             page.on("pageerror", lambda e: errors.append(str(e)))
             page.goto(BASE + "/roadmap/")
@@ -122,10 +135,26 @@ try:
             assert page.locator("#imagery-frame").get_attribute("src") is None
             page.locator("#start").click()
             expect(page.locator("#road-map")).to_be_visible()
+            expect(page.locator("#map-tools")).to_be_visible()
+            expect(page.locator("#context-note")).to_contain_text("Wider surroundings loaded")
+            assert context_requests
+            page.locator("#zoom-out").click()
+            page.locator("#zoom-out").click()
+            page.locator("#zoom-out").click()
+            expect(page.locator("#context-note")).to_contain_text("Wider surroundings loaded")
+            assert page.evaluate("window.mapLabels.includes('Outer Context Road')")
+            page.locator("#zoom-in").click()
+            page.locator("#reset-map").click()
+            labels=page.evaluate("window.mapLabels")
+            assert any(label.startswith("Test ") for label in labels),labels
             for _ in range(5):
                 expect(page.locator("#answers button")).to_have_count(4)
+                before=page.evaluate("window.mapLabels")
+                assert all("Outer Context Road" not in t for t in page.locator("#answers button").all_text_contents())
                 page.locator("#answers button").first.click()
                 expect(page.locator("#feedback")).to_contain_text("highlighted street")
+                correct=page.locator("#answers [data-correct=true]").inner_text()
+                assert correct not in before,(correct,before)
                 expect(page.locator("#answers [data-correct=true]")).to_have_count(1)
                 page.locator("#next").click()
             expect(page.locator("#results")).to_be_visible()

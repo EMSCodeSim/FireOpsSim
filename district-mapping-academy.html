@@ -4,7 +4,7 @@
 <title>District Mapping Academy | FireOpsSim</title>
 <meta name="description" content="Learn your response area's real streets with interactive firefighter district maps, randomized street identification practice and timed knowledge tests.">
 <link rel="canonical" href="https://fireopssim.com/district-mapping-academy.html">
-<link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/site-shell.css"><link rel="stylesheet" href="/district-mapping-academy.css?v=phase3-roadmap">
+<link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/site-shell.css"><link rel="stylesheet" href="/district-mapping-academy.css?v=phase3-context">
 <script defer src="/site-shell.js"></script></head>
 <body class="site-refresh"><a class="skip-link" href="#main">Skip to main content</a>
 <header class="site-header"><nav class="nav shell"><a class="brand" href="/">FireOpsSim</a><a href="/academy.html">Academy</a></nav></header>
@@ -30,7 +30,7 @@
 <label>Center longitude<input id="lon" type="number" min="-179" max="179" step="any" required value="-104.75275"></label>
 <label>Map width (km)<input id="km" type="number" min="1" max="10" step="1" required value="5"></label>
 </div>
-<p class="dm-small">To find coordinates, open <a target="_blank" rel="noopener" href="https://www.openstreetmap.org/">OpenStreetMap</a> and select a location to find its latitude and longitude. Only the selected map bounds are sent to the public road-data services. The Franktown preset includes a dated U.S. Census road map.</p>
+<p class="dm-small">To find coordinates, open <a target="_blank" rel="noopener" href="https://www.openstreetmap.org/">OpenStreetMap</a> and select a location to find its latitude and longitude. Selected map bounds (and a wider surrounding area during street quizzes) are sent to the public road-data services. The Franktown preset includes a dated U.S. Census road map.</p>
 <div class="dm-actions"><button class="dm-primary" id="load" type="submit">Load district streets</button><button id="preset" type="button">Franktown preset</button><button id="clear" type="button">Clear saved map</button></div>
 <div class="dm-actions dm-setup-imagery" aria-label="Explore the configured area"><a id="setup-satellite" class="dm-view-link" target="_blank" rel="noopener noreferrer">Satellite View ↗</a><a id="setup-street" class="dm-view-link" target="_blank" rel="noopener noreferrer">Street View ↗</a></div><p class="dm-small">Explore this area in Google Maps without loading the district first. Street View depends on local imagery coverage.</p>
 <p class="dm-small">If the map service is unavailable, <button id="export-query" type="button">Open area query in Overpass Turbo</button>, run it, then export the raw data as JSON and import it here. <label class="dm-import">Import map data<input id="import" type="file" accept=".json,application/json"></label></p>
@@ -69,7 +69,7 @@
 <p id="builder-status" class="dm-small" role="status">District setup is saved on this device.</p>
 </div>
 <div class="dm-map-head"><p id="map-instructions">Street names are visible. Zoom in to read labels.</p><div id="map-tools" class="dm-actions" role="group" aria-label="Map controls"><button id="zoom-out" aria-label="Zoom out">−</button><button id="zoom-in" aria-label="Zoom in">+</button><button id="reset-map">Reset map</button></div></div>
-<div class="dm-map" id="road-map"><canvas id="map" role="img" aria-label="Road map with north at the top"></canvas><div class="dm-north" aria-hidden="true">↑ N</div><a class="dm-credit" id="map-attribution" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors · ODbL</a></div>
+<p id="context-note" class="dm-small" role="status" hidden></p><div class="dm-map" id="road-map"><canvas id="map" role="img" aria-label="Road map with north at the top"></canvas><div class="dm-north" aria-hidden="true">↑ N</div><a class="dm-credit" id="map-attribution" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors · ODbL</a></div>
 <div id="imagery-frame-container" class="dm-imagery-frame" hidden>
   <iframe id="imagery-frame" title="Training area imagery" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
   <div class="dm-actions"><a class="dm-view-link" id="imagery-external" target="_blank" rel="noopener noreferrer">Open in Google Maps ↗</a></div>
@@ -83,4 +83,4 @@
 <div id="results" hidden tabindex="-1"><h3>Session results</h3><p id="score" class="dm-score"></p><p id="score-detail"></p><div id="review"></div><div class="dm-actions"><button id="retry" class="dm-primary">New session</button><button id="return-learn">Return to Learn</button></div></div>
 </section>
 <p class="dm-note">Training only. Road data may be incomplete or outdated. Confirm street names, district boundaries, apparatus access and routing with your department’s approved maps and procedures. This tool is not dispatch or navigation software and does not certify a qualification.</p>
-</main><script type="module" src="/js/district-mapping-academy.js?v=phase3-roadmap"></script></body></html>
+</main><script type="module" src="/js/district-mapping-academy.js?v=phase3-context"></script></body></html>

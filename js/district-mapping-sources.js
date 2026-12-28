@@ -1,5 +1,5 @@
 // US Census TIGERweb road layers: https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/Transportation_LargeScale/MapServer
-import {FRANKTOWN,boundsFor,queryFor,normalize} from './district-mapping-core.js';
+import {FRANKTOWN,boundsFor,queryFor,normalize,contextBoundsFor} from './district-mapping-core.js';
 export const TIGER_ROOT='https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/Transportation_LargeScale/MapServer';
 export function isFranktownPreset(area){
   return ['lat','lon','km'].every(k=>Math.abs(area[k]-FRANKTOWN[k])<1e-7);
@@ -52,4 +52,21 @@ export async function loadRoadData(area,fetcher=fetch,onProgress=()=>{}){
     const layers=await Promise.all([0,1,2].map(layer=>get(tigerUrl(layer,bounds))));
     const raw=tigerRoadData(layers);normalize(raw,bounds);return raw;
   }
+}
+
+// Fetch one wider view from the same provider to avoid mixing road-name datasets.
+// Never use this geometry to generate questions or to expand the training boundary.
+export async function loadSurroundingRoadData(area,source,fetcher=fetch){
+  const bounds=contextBoundsFor(area);
+  async function get(url){
+    const r=await fetcher(url,{signal:AbortSignal.timeout(16000),credentials:'omit'});
+    if(!r.ok)throw Error('Surrounding roads unavailable.');
+    return r.json();
+  }
+  const raw=source==='tiger'
+    ?tigerRoadData(await Promise.all([0,1,2].map(layer=>get(tigerUrl(layer,bounds)))))
+    :await get('https://overpass-api.de/api/interpreter?data='+encodeURIComponent(queryFor(bounds)));
+  const data=normalize(raw,bounds);
+  if(data.roads.reduce((n,r)=>n+r.segments.length,0)>50000)throw Error('Surrounding road data is too large.');
+  return data.roads;
 }
