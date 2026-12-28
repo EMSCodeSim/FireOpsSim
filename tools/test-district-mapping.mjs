@@ -66,3 +66,61 @@ const fallback=await loadRoadData(custom,async url=>{
 assert.equal(fallback.source,'tiger');assert.equal(fallbackCalls.length,4);
 await assert.rejects(loadRoadData(custom,async()=>({ok:false,status:503})));
 console.log('Real Franktown Census snapshot, provider fallback, and failure tests passed');
+
+const {inside,validateBoundary,roadsWithin,streetsFor,validateProfile,intersectionsFor,districtQuestions,profileKey}=await import('../js/district-mapping-builder.js');
+const pt=(x,y)=>({lon:FRANKTOWN.lon+x*.001,lat:FRANKTOWN.lat+y*.001});
+const square=[pt(-4,-4),pt(4,-4),pt(4,2),pt(-4,2)];
+assert.deepEqual(validateBoundary(square,bounds),square);
+assert.throws(()=>validateBoundary([square[0],square[2],square[1],square[3]],bounds));
+assert.throws(()=>validateBoundary(square.slice(0,2),bounds));
+assert.throws(()=>validateBoundary([pt(100,100),...square],bounds));
+assert.ok(inside(pt(0,0),square));assert.ok(!inside(pt(0,3),square));
+const clipped=roadsWithin(map.roads,square);
+assert.ok(clipped.length<map.roads.length);
+for(const r of clipped)for(const seg of r.segments)for(const p of seg)assert.ok(inside(p,square));
+assert.deepEqual(streetsFor(clipped).map(x=>x.label),['Elm','First','Oak']);
+const concave=[pt(-4,-4),pt(4,-4),pt(4,4),pt(1,4),pt(1,-1),pt(-1,-1),pt(-1,4),pt(-4,4)];
+assert.equal(roadsWithin([{segments:[[pt(-5,2),pt(5,2)]]}],concave)[0].segments.length,2);
+const roads=[];
+for(let i=0;i<5;i++){const point=pt(-3+i,0);for(const [k,other] of [['A',pt(-3+i,-1)],['B',pt(-3+i+.4,1)]])roads.push({key:k+i,label:k+i,segments:[[point,other]]});}
+assert.equal(intersectionsFor(roads,square).length,5);
+assert.equal(intersectionsFor([{key:'a',label:'A',segments:[[pt(-2,0),pt(2,0)]]},{key:'b',label:'B',segments:[[pt(0,-2),pt(0,2)]]}]).length,0);
+const landmarks=Array.from({length:5},(_,i)=>({id:'mark'+i,name:'Location '+i,type:'Fire station',...pt(i-2,1)}));
+landmarks.push({id:'outside',name:'Outside',type:'Dead end',...pt(0,3)});
+const profile=validateProfile({polygon:square,landmarks},bounds);
+assert.throws(()=>validateProfile({polygon:[],landmarks:[...landmarks,landmarks[0]]},bounds));
+assert.throws(()=>validateProfile({polygon:'bad',landmarks:[]},bounds));
+const customDistrict={roads,allRoads:roads,streets:streetsFor(roads),profile};
+for(const category of ['intersection','landmark','mixed']){
+ const questions=districtQuestions(customDistrict,category);
+ assert.ok(questions.length>=5);
+ for(const q of questions){assert.equal(new Set(q.choices.map(x=>x.key)).size,4);assert.notEqual(q.target.key,'landmark:outside');assert.ok(q.choices.some(x=>x.key===q.target.key));}
+}
+assert.equal(districtQuestions({...customDistrict,profile:{polygon:[],landmarks:landmarks.slice(0,3)}},'landmark').length,0);
+assert.equal(profileKey(FRANKTOWN),profileKey({...FRANKTOWN,name:'new name'}));
+console.log('Boundary geometry, clipping, intersections, landmarks and question categories passed');
+const {searchPlaces,searchAddress}=await import('../js/district-mapping-location.js');
+const places=await searchPlaces("O'Fallon",'29',async url=>{
+ const u=new URL(url);assert.match(u.searchParams.get('where'),/O''FALLON.*STATE = '29'/);
+ return {ok:true,json:async()=>({features:u.pathname.includes('/4/')?[{attributes:{BASENAME:"O'Fallon",STATE:'29',INTPTLAT:'38.8',INTPTLON:'-90.7'}}]:[]})};
+});
+assert.equal(places[0].name,"O'Fallon, MO");
+assert.deepEqual(await searchAddress('123 Example Street, Example, CO',async url=>{
+ assert.equal(new URL(url).searchParams.get('benchmark'),'Public_AR_Current');
+ return {ok:true,json:async()=>({result:{addressMatches:[{matchedAddress:'Fixture address',coordinates:{x:-104,y:39}}]}})};
+}),[{name:'Fixture address',lat:39,lon:-104}]);
+await assert.rejects(searchPlaces('Test','invalid'));
+await assert.rejects(searchAddress('123 Example Street',async()=>({ok:false})));
+console.log('U.S. Census place and address searches passed with fixture responses');
+const {handle}=await import('../netlify/functions/district-location.mjs');
+const req=(payload,origin='https://fireopssim.com')=>new Request('https://fireopssim.com/district-location',{method:'POST',headers:{'Content-Type':'application/json',origin},body:JSON.stringify(payload)});
+assert.equal((await handle(req({kind:'arbitrary',query:'abc'}))).status,400);
+assert.equal((await handle(req({kind:'city',query:'Franktown'},'https://example.com'))).status,403);
+const addressResponse=await handle(req({kind:'address',query:'123 Example St, CO'}),async url=>{
+ assert.equal(new URL(url).hostname,'geocoding.geo.census.gov');
+ return {ok:true,json:async()=>({result:{addressMatches:[{matchedAddress:'Example',coordinates:{x:-104,y:39}}]}})};
+});
+assert.equal(addressResponse.status,200);
+assert.deepEqual(await addressResponse.json(),{entries:[{name:'Example',lat:39,lon:-104}]});
+assert.equal(addressResponse.headers.get('Cache-Control'),'no-store');
+console.log('Bounded same-origin geocoder handler passed');

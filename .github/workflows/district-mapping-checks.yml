@@ -9,6 +9,7 @@ on:
       - 'tools/build-district-mapping-imagery.mjs'
       - '.github/workflows/district-mapping-checks.yml'
       - 'netlify.toml'
+      - 'netlify/functions/district-location.mjs'
 permissions:
   contents: read
 jobs:

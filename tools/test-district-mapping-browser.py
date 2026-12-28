@@ -27,6 +27,10 @@ try:
             def route(r):
                 if configured and r.request.url == BASE+"/js/district-mapping-imagery-config.js":
                     r.fulfill(content_type="text/javascript", body='export const embedKey="fixture-only-not-a-real-key";')
+                elif r.request.url == BASE+"/district-location":
+                    assert r.request.method == "POST"
+                    assert r.request.post_data_json == {"kind":"city","query":"Franktown","state":"08"}
+                    r.fulfill(content_type="application/json", body=json.dumps({"entries":[{"name":"Franktown, CO","lat":39.39,"lon":-104.74}]}))
                 elif r.request.url.startswith(BASE): r.continue_()
                 elif r.request.url.startswith("https://www.google.com/maps/embed/v1/"):
                     imagery_requests.append(r.request.url)
@@ -43,6 +47,12 @@ try:
             assert setup_sat["basemap"] == ["satellite"] and setup_sat["center"] == ["39.391380,-104.752750"]
             page.locator("#lat").fill("39.4")
             assert parse_qs(urlparse(page.locator("#setup-street").get_attribute("href")).query)["viewpoint"] == ["39.400000,-104.752750"]
+            page.locator("#location-query").fill("Franktown")
+            page.locator("#location-state").select_option("08")
+            page.locator("#find-city").click()
+            expect(page.locator("#location-results button")).to_have_count(1)
+            page.locator("#location-results button").click()
+            expect(page.locator("#lat")).to_have_value("39.39")
             page.locator("#preset").click()
             page.locator("#km").fill("6")
             page.locator("#load").click()
@@ -105,6 +115,61 @@ try:
             page.locator("#return-learn").click()
             page.reload()
             expect(page.locator("#street-list button")).to_have_count(5)
+            page.locator("#draw-boundary").click()
+            page.locator("#save-edit").click()
+            expect(page.locator("#builder-status")).to_contain_text("3–100")
+            # A rectangle covers the upper half of the fixture map.
+            canvas = page.locator("#map")
+            box = canvas.bounding_box()
+            size = min(box["width"],box["height"])*.91
+            for x,y in [(-.45,-.45),(.45,-.45),(.45,.02),(-.45,.02)]:
+                canvas.click(position={"x":box["width"]/2+x*size,"y":box["height"]/2+y*size})
+            expect(page.locator("#edit-location")).to_have_text("4 points")
+            page.locator("#save-edit").click()
+            expect(page.locator("#profile-summary")).to_contain_text("Custom boundary")
+            expect(page.locator("#street-list button")).to_have_count(2)
+            page.reload()
+            expect(page.locator("#profile-summary")).to_contain_text("Custom boundary")
+            expect(page.locator("#street-list button")).to_have_count(2)
+            page.locator("#reset-boundary").click()
+            expect(page.locator("#street-list button")).to_have_count(5)
+            for i in range(4):
+                page.locator("#add-landmark").click()
+                page.locator("#landmark-name").fill(f"Fixture station {i+1}")
+                if i==0: page.locator("#center-point").click()
+                else:
+                    box=canvas.bounding_box()
+                    canvas.click(position={"x":box["width"]/2+i*15,"y":box["height"]/2+i*10})
+                page.locator("#save-edit").click()
+                expect(page.locator("#profile-summary")).to_contain_text(f"{i+1} locations")
+            page.reload()
+            expect(page.locator("#landmark-list .dm-landmark-row")).to_have_count(4)
+            page.locator("#practice").click()
+            page.locator("#question-type").select_option("landmark")
+            page.locator("#start").click()
+            expect(page.locator("#question-prompt")).to_contain_text("station or landmark")
+            for _ in range(4):
+                expect(page.locator("#answers button")).to_have_count(4)
+                page.locator("#answers button").first.click()
+                expect(page.locator("#feedback")).to_contain_text("correct answer is")
+                page.locator("#next").click()
+            expect(page.locator("#review .dm-review")).to_have_count(4)
+            page.locator("#return-learn").click()
+            page.locator("#landmark-list button[aria-label='Remove Fixture station 1']").click()
+            expect(page.locator("#landmark-list .dm-landmark-row")).to_have_count(3)
+            if width==1440:
+                with page.expect_download() as download_info:
+                    page.locator("#export-profile").click()
+                data=json.loads(download_info.value.path().read_text())
+                assert len(data["profile"]["landmarks"])==3
+                page.locator("#import-profile").set_input_files({"name":"bad.json","mimeType":"application/json","buffer":b'{}'})
+                expect(page.locator("#builder-status")).to_contain_text("Invalid district setup")
+                page.once("dialog",lambda dialog:dialog.accept())
+                page.locator("#import-profile").set_input_files({"name":"setup.json","mimeType":"application/json","buffer":json.dumps(data).encode()})
+                expect(page.locator("#builder-status")).to_contain_text("District setup imported")
+            page.locator("#practice").click()
+            assert page.locator("#question-type option[value=landmark]").evaluate("(o)=>o.disabled")
+            page.locator("#learn").click()
             fail[0] = True
             page.locator("#setup summary").click()
             page.locator("#load").click()

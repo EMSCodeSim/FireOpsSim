@@ -4,7 +4,7 @@
 <title>District Mapping Academy | FireOpsSim</title>
 <meta name="description" content="Learn your response area's real streets with interactive firefighter district maps, randomized street identification practice and timed knowledge tests.">
 <link rel="canonical" href="https://fireopssim.com/district-mapping-academy.html">
-<link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/site-shell.css"><link rel="stylesheet" href="/district-mapping-academy.css">
+<link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/site-shell.css"><link rel="stylesheet" href="/district-mapping-academy.css?v=phase2">
 <script defer src="/site-shell.js"></script></head>
 <body class="site-refresh"><a class="skip-link" href="#main">Skip to main content</a>
 <header class="site-header"><nav class="nav shell"><a class="brand" href="/">FireOpsSim</a><a href="/academy.html">Academy</a></nav></header>
@@ -12,7 +12,13 @@
 <div class="dm-mast"><div><a href="/academy.html">Firefighter Academy</a><h1>District Mapping Academy</h1><p>Know your streets before the tones drop.</p></div><img src="/images/cinder/salute.webp" alt="" width="112" height="112"></div>
 <details class="dm-card" id="setup" open>
 <summary>Configure training area</summary>
-<p>Choose a square around your station or district. This is a practice area, not an official jurisdiction boundary.</p>
+<p>Find a city or station address, load the surrounding roads, then draw your training boundary on the map.</p>
+<div class="dm-location">
+<label>Find a city or station address<input id="location-query" type="search" placeholder="Franktown or 123 Main St, City, CO"></label>
+<div class="dm-actions"><select id="location-state" aria-label="City state"><option value="">Any U.S. state</option></select><button type="button" id="find-city">Find city</button><button type="button" id="find-address">Find station address</button></div>
+<p id="location-status" class="dm-small" role="status">U.S. Census place and address search. Only submitted locations are sent.</p>
+<div id="location-results" class="dm-actions"></div>
+</div>
 <form id="area-form">
 <label>Training area name<input id="area-name" required maxlength="90" value="Franktown, Colorado — training area"></label>
 <div class="dm-fields">
@@ -28,7 +34,7 @@
 <p id="status" class="dm-status" role="status">Load a training area to get started.</p>
 <section class="dm-card dm-work" id="work" hidden aria-label="District map training">
 <div class="dm-top"><div><h2 id="district"></h2><p id="data-note" class="dm-small"></p></div><div class="dm-modes" role="group" aria-label="Training mode"><button id="learn" aria-pressed="true">Learn</button><button id="practice" aria-pressed="false">Practice</button><button id="test" aria-pressed="false">Test</button></div></div>
-<div id="start-panel" hidden><h3 id="start-title"></h3><p id="start-info"></p><button id="start" class="dm-primary">Start</button></div>
+<div id="start-panel" hidden><h3 id="start-title"></h3><label>Question type<select id="question-type"><option value="street">Street identification</option><option value="intersection">Intersections / connecting roads</option><option value="landmark">Stations and landmarks</option><option value="mixed">Mixed district knowledge</option></select></label><p id="start-info"></p><button id="start" class="dm-primary">Start</button></div>
 <div id="activity">
 <div id="imagery-tools" class="dm-imagery-tools" hidden>
   <div class="dm-actions" role="group" aria-label="Map views">
@@ -40,6 +46,17 @@
   </div>
   <p id="imagery-note" class="dm-small" role="status"></p>
 </div>
+<div id="builder" class="dm-builder" hidden>
+<div class="dm-top"><h3>District setup</h3><strong id="profile-summary" class="dm-small"></strong></div>
+<div class="dm-actions"><button id="draw-boundary" type="button">Draw boundary</button><button id="add-landmark" type="button">Add station / landmark</button><button id="reset-boundary" type="button">Use full map area</button></div>
+<div id="edit-panel" hidden>
+  <p id="edit-help"></p>
+  <div id="landmark-fields" hidden class="dm-fields"><label>Name<input id="landmark-name" maxlength="80" placeholder="Station 1"></label><label>Type<select id="landmark-type"></select></label></div>
+  <p id="edit-location" role="status" class="dm-small"></p>
+  <div class="dm-actions"><button id="center-point" type="button">Use map center</button><button id="undo-point" type="button">Undo point</button><button id="save-edit" type="button" class="dm-primary">Save</button><button id="cancel-edit" type="button">Cancel</button></div>
+</div>
+<p id="builder-status" class="dm-small" role="status">District setup is saved on this device.</p>
+</div>
 <div class="dm-map-head"><p id="map-instructions">Street names are visible. Zoom in to read labels.</p><div id="map-tools" class="dm-actions" role="group" aria-label="Map controls"><button id="zoom-out" aria-label="Zoom out">−</button><button id="zoom-in" aria-label="Zoom in">+</button><button id="reset-map">Reset map</button></div></div>
 <div class="dm-map" id="road-map"><canvas id="map" role="img" aria-label="Road map with north at the top"></canvas><div class="dm-north" aria-hidden="true">↑ N</div><a class="dm-credit" id="map-attribution" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors · ODbL</a></div>
 <div id="imagery-frame-container" class="dm-imagery-frame" hidden>
@@ -47,10 +64,10 @@
   <div class="dm-actions"><a class="dm-view-link" id="imagery-external" target="_blank" rel="noopener noreferrer">Open in Google Maps ↗</a></div>
   <p class="dm-small">Imagery is provided by Google and may be incomplete or outdated. Verify coverage and local procedures.</p>
 </div>
-<div id="learn-panel"><label>Find a street<input id="search" type="search" placeholder="Search loaded street names"></label><div id="street-list" class="dm-streets" aria-label="Street list"></div></div>
-<div id="quiz" hidden><div class="dm-top"><strong id="progress"></strong><span id="timer" hidden aria-label="Time remaining"></span></div><h3>Identify the blue highlighted street.</h3><div id="answers" class="dm-answers"></div><p id="feedback" role="status"></p><div class="dm-actions"><button id="next" class="dm-primary" disabled>Next question</button><button id="finish">End session</button></div></div>
+<div id="learn-panel"><section id="landmark-panel" class="dm-landmark-panel"><h3>Stations and landmarks</h3><div id="landmark-list"></div><p class="dm-small">Mark locations you have verified. No access codes or private information.</p><div class="dm-actions"><button id="export-profile" type="button">Export district setup</button><label class="dm-import">Import district setup<input id="import-profile" type="file" accept=".json,application/json"></label></div></section><label>Find a street<input id="search" type="search" placeholder="Search loaded street names"></label><div id="street-list" class="dm-streets" aria-label="Street list"></div></div>
+<div id="quiz" hidden><div class="dm-top"><strong id="progress"></strong><span id="timer" hidden aria-label="Time remaining"></span></div><h3 id="question-prompt">Identify the blue highlighted street.</h3><div id="answers" class="dm-answers"></div><p id="feedback" role="status"></p><div class="dm-actions"><button id="next" class="dm-primary" disabled>Next question</button><button id="finish">End session</button></div></div>
 </div>
 <div id="results" hidden tabindex="-1"><h3>Session results</h3><p id="score" class="dm-score"></p><p id="score-detail"></p><div id="review"></div><div class="dm-actions"><button id="retry" class="dm-primary">New session</button><button id="return-learn">Return to Learn</button></div></div>
 </section>
 <p class="dm-note">Training only. Road data may be incomplete or outdated. Confirm street names, district boundaries, apparatus access and routing with your department’s approved maps and procedures. This tool is not dispatch or navigation software and does not certify a qualification.</p>
-</main><script type="module" src="/js/district-mapping-academy.js"></script></body></html>
+</main><script type="module" src="/js/district-mapping-academy.js?v=phase2"></script></body></html>
