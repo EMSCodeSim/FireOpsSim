@@ -37,3 +37,7 @@ The catalog uses Roadmap's stable certification IDs and can add new certificatio
 ## Safety / source-of-truth rule
 
 FireOpsSim helper content is not an official skill sheet or certification authority. Roadmap and FireOpsSim should keep this distinction visible and direct users to current department SOPs, state/licensing agencies, medical direction, adopted standards, and issuing organizations when requirements matter.
+
+## Mobile training hub
+
+The Responder Roadmap app's FireOpsSim training launcher opens `https://fireopssim.com/roadmap/`. District Mapping Academy is selectable in **Start training** and **Training & Drills** via `/district-mapping-academy.html?source=roadmap`. The academy provides a return link to the training hub. District maps and practice results remain device-local; selecting the drill does not change any Roadmap training record or qualification.
