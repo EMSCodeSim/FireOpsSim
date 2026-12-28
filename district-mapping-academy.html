@@ -20,7 +20,7 @@
 <label>Center longitude<input id="lon" type="number" min="-179" max="179" step="any" required value="-104.75275"></label>
 <label>Map width (km)<input id="km" type="number" min="1" max="10" step="1" required value="5"></label>
 </div>
-<p class="dm-small">To find coordinates, open <a target="_blank" rel="noopener" href="https://www.openstreetmap.org/">OpenStreetMap</a> and select a location to find its latitude and longitude. Only the selected map bounds are sent to the public map-data service.</p>
+<p class="dm-small">To find coordinates, open <a target="_blank" rel="noopener" href="https://www.openstreetmap.org/">OpenStreetMap</a> and select a location to find its latitude and longitude. Only the selected map bounds are sent to the public road-data services. The Franktown preset includes a dated U.S. Census road map.</p>
 <div class="dm-actions"><button class="dm-primary" id="load" type="submit">Load district streets</button><button id="preset" type="button">Franktown preset</button><button id="clear" type="button">Clear saved map</button></div>
 <div class="dm-actions dm-setup-imagery" aria-label="Explore the configured area"><a id="setup-satellite" class="dm-view-link" target="_blank" rel="noopener noreferrer">Satellite View ↗</a><a id="setup-street" class="dm-view-link" target="_blank" rel="noopener noreferrer">Street View ↗</a></div><p class="dm-small">Explore this area in Google Maps without loading the district first. Street View depends on local imagery coverage.</p>
 <p class="dm-small">If the map service is unavailable, <button id="export-query" type="button">Open area query in Overpass Turbo</button>, run it, then export the raw data as JSON and import it here. <label class="dm-import">Import map data<input id="import" type="file" accept=".json,application/json"></label></p>
@@ -41,7 +41,7 @@
   <p id="imagery-note" class="dm-small" role="status"></p>
 </div>
 <div class="dm-map-head"><p id="map-instructions">Street names are visible. Zoom in to read labels.</p><div id="map-tools" class="dm-actions" role="group" aria-label="Map controls"><button id="zoom-out" aria-label="Zoom out">−</button><button id="zoom-in" aria-label="Zoom in">+</button><button id="reset-map">Reset map</button></div></div>
-<div class="dm-map" id="road-map"><canvas id="map" role="img" aria-label="Road map with north at the top"></canvas><div class="dm-north" aria-hidden="true">↑ N</div><a class="dm-credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors · ODbL</a></div>
+<div class="dm-map" id="road-map"><canvas id="map" role="img" aria-label="Road map with north at the top"></canvas><div class="dm-north" aria-hidden="true">↑ N</div><a class="dm-credit" id="map-attribution" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors · ODbL</a></div>
 <div id="imagery-frame-container" class="dm-imagery-frame" hidden>
   <iframe id="imagery-frame" title="Training area imagery" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
   <div class="dm-actions"><a class="dm-view-link" id="imagery-external" target="_blank" rel="noopener noreferrer">Open in Google Maps ↗</a></div>

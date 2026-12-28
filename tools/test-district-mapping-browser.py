@@ -44,6 +44,7 @@ try:
             page.locator("#lat").fill("39.4")
             assert parse_qs(urlparse(page.locator("#setup-street").get_attribute("href")).query)["viewpoint"] == ["39.400000,-104.752750"]
             page.locator("#preset").click()
+            page.locator("#km").fill("6")
             page.locator("#load").click()
             expect(page.locator("#district")).to_contain_text("Franktown")
             expect(page.locator("#street-list button")).to_have_count(5)
@@ -111,6 +112,12 @@ try:
             expect(page.locator("#street-list button")).to_have_count(5)
             page.locator("#clear").click()
             expect(page.locator("#work")).to_be_hidden()
+            page.locator("#preset").click()
+            page.locator("#load").click()
+            expect(page.locator("#data-note")).to_contain_text("44 named streets")
+            expect(page.locator("#map-attribution")).to_contain_text("U.S. Census Bureau")
+            page.locator("#search").fill("State Hwy 83")
+            expect(page.locator("#street-list button")).to_have_text("State Hwy 83")
             assert not errors, errors
             page.close()
             print(f"{width}px (embed configured={configured}): imagery, learn, practice, test, timeout, cache, error fallback and layout passed")

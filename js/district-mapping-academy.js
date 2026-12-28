@@ -1,5 +1,6 @@
 import {FRANKTOWN,boundsFor,queryFor,normalize,questionsFor,score} from './district-mapping-core.js';
 import {imageryPoint,imageryUrls} from './district-mapping-imagery.js';
+import {loadRoadData} from './district-mapping-sources.js';
 import {embedKey} from './district-mapping-imagery-config.js';
 const $=id=>document.getElementById(id), show=(id,value)=>{$(id).hidden=!value;};
 const CACHE='fos-district-map-v1', MAX_SIZE=4_000_000;
@@ -59,7 +60,10 @@ function setDistrict(area,raw,loadedAt=new Date().toISOString(),save=true){
   district={area,bounds,...data,loadedAt};
   if(save){try{const serialized=JSON.stringify({area,raw,loadedAt});if(serialized.length>MAX_SIZE)throw Error();localStorage.setItem(CACHE,serialized);}catch{try{localStorage.removeItem(CACHE);}catch{} status('Map loaded, but could not be saved on this device.');}}
   fill(area); $('district').textContent=area.name;
-  $('data-note').textContent=data.streets.length+' named streets / route references · loaded '+new Date(loadedAt).toLocaleDateString();
+  const census=raw.source==='tiger';
+  $('data-note').textContent=data.streets.length+' named streets / route references · '+(census?'U.S. Census TIGERweb'+(raw.sourceDate?' ('+raw.sourceDate+')':''):'OpenStreetMap')+' · loaded '+new Date(loadedAt).toLocaleDateString();
+  $('map-attribution').textContent=census?'Source: U.S. Census Bureau · TIGERweb':'© OpenStreetMap contributors · ODbL';
+  $('map-attribution').href=census?'https://tigerweb.geo.census.gov/tigerweb/':'https://www.openstreetmap.org/copyright';
   show('work',true);$('setup').open=false;
   ['practice','test'].forEach(id=>{$(id).disabled=data.streets.length<4;});
   if(data.streets.length<4)status('Map loaded. Learn is available; Practice and Test need at least four distinct street names.');
@@ -68,12 +72,9 @@ function setDistrict(area,raw,loadedAt=new Date().toISOString(),save=true){
 async function load(){
   if(busy||phase==='playing')return;
   let area;try{area=formArea();}catch(error){status(error.message,true);return;}
-  setBusy(true);status('Loading district road geometry… this can take up to 35 seconds.');
+  setBusy(true);status('Loading district road geometry…');
   try{
-    const url='https://overpass-api.de/api/interpreter?data='+encodeURIComponent(queryFor(boundsFor(area)));
-    const response=await fetch(url,{signal:AbortSignal.timeout(35000),credentials:'omit'});
-    if(!response.ok)throw Error('Map service returned HTTP '+response.status+'.');
-    const raw=await response.json();status('District map loaded. Your previous map is replaced on this device.');
+    const raw=await loadRoadData(area,fetch,status);status('District map loaded. Your previous map is replaced on this device.');
     setDistrict(area,raw);
   }catch(error){status('Unable to load map: '+error.message+' Try again later, reduce the area, or import a saved Overpass JSON file. Any previous map remains available.',true);}
   finally{setBusy(false);}

@@ -12,3 +12,11 @@ Optional inline views use only the Google Maps Embed API, not Maps JavaScript AP
 References: https://developers.google.com/maps/documentation/embed/usage-and-billing and https://developers.google.com/maps/documentation/urls/get-started
 
 No paid API is requested. Imagery is not used for scored questions, downloaded, copied, cached, or used to derive the street dataset. Image availability varies; it is not an approved response map.
+
+## Franktown road-data resilience
+The initial 5 km Franktown preset includes a same-origin, dated road snapshot from **U.S. Census TIGERweb Transportation_LargeScale**, layers 0 (primary), 1 (secondary), and 2 (local). Source service:
+https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/Transportation_LargeScale/MapServer
+
+Source layer edition: January 1, 2026. Retrieved December 27, 2026. Bounds: west −104.781841, south 39.368898, east −104.723659, north 39.413862 (WGS84). Queries requested NAME, MTFCC and full geometry; coordinates rounded to six decimal places, and displayed geometries clipped to training bounds. The map contains 44 distinct named roads/routes within the training area. It is not the official Franktown Fire Protection District boundary.
+
+Custom areas use OpenStreetMap first; if unavailable, request the same three U.S. Census road layers. Failed or incomplete provider responses do not replace a previously saved map. Source attribution is shown on each map. This is public training geography, not live response routing.

@@ -41,3 +41,28 @@ assert.equal(new URL(embedded.embedStreet).pathname,'/maps/embed/v1/streetview')
 assert.ok(!embedded.street.includes('fixture-only'));
 assert.throws(()=>imageryUrls({lat:NaN,lon:0,zoom:15}));
 console.log('District imagery URL and selected-road tests passed');
+
+const {readFileSync}=await import('node:fs');
+const {isFranktownPreset,tigerUrl,tigerRoadData,loadRoadData}=await import('../js/district-mapping-sources.js');
+const snapshot=JSON.parse(readFileSync(new URL('../data/franktown-tiger-roads.json',import.meta.url),'utf8'));
+const real=normalize(tigerRoadData(snapshot.layers,snapshot.sourceDate),bounds);
+assert.equal(real.streets.length,44);
+for(const name of ['State Hwy 83','State Hwy 86','Castlewood Canyon Rd'])assert.ok(real.streets.some(s=>s.label===name));
+assert.equal(snapshot.sourceDate,'2026-01-01');
+assert.ok(isFranktownPreset(FRANKTOWN));assert.ok(!isFranktownPreset({...FRANKTOWN,km:6}));
+assert.equal(new URL(tigerUrl(2,bounds)).searchParams.get('outFields'),'NAME,MTFCC');
+assert.throws(()=>tigerRoadData([{features:[]},{features:[]},{features:[],exceededTransferLimit:true}]));
+const calls=[];
+const snapshotLoaded=await loadRoadData(FRANKTOWN,async url=>{calls.push(url);return {ok:true,json:async()=>snapshot};});
+assert.equal(snapshotLoaded.source,'tiger');assert.deepEqual(calls,['/data/franktown-tiger-roads.json']);
+const fallbackCalls=[];
+const custom={...FRANKTOWN,km:6};
+const fallback=await loadRoadData(custom,async url=>{
+ fallbackCalls.push(url);
+ if(url.includes('overpass-api'))throw Error('offline');
+ const i=Number(url.match(/MapServer\/(\d+)\/query/)[1]);
+ return {ok:true,json:async()=>snapshot.layers[i]};
+});
+assert.equal(fallback.source,'tiger');assert.equal(fallbackCalls.length,4);
+await assert.rejects(loadRoadData(custom,async()=>({ok:false,status:503})));
+console.log('Real Franktown Census snapshot, provider fallback, and failure tests passed');

@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'district-mapping-academy.*'
+      - 'data/franktown-tiger-roads.json'
       - 'js/district-mapping-*.js'
       - 'tools/test-district-mapping*'
       - 'tools/build-district-mapping-imagery.mjs'
