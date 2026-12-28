@@ -1,6 +1,6 @@
 import {boundsFor,shuffle,questionsFor} from './district-mapping-core.js';
 const EPS=1e-10;
-export const TYPES=['Fire station','Hydrant','Cistern','Water supply','School','Gate','Dead end','Landmark'];
+export const TYPES=['Fire station','Hydrant','Cistern','Water supply','School','Gate','Dead end','Landmark','Dispatch address'];
 const cross=(a,b,c)=>(b.lon-a.lon)*(c.lat-a.lat)-(b.lat-a.lat)*(c.lon-a.lon);
 const within=(p,b)=>p&&Number.isFinite(p.lat)&&Number.isFinite(p.lon)&&p.lat>=b.south-EPS&&p.lat<=b.north+EPS&&p.lon>=b.west-EPS&&p.lon<=b.east+EPS;
 const onSegment=(p,a,b)=>Math.abs(cross(a,b,p))<EPS&&p.lon>=Math.min(a.lon,b.lon)-EPS&&p.lon<=Math.max(a.lon,b.lon)+EPS&&p.lat>=Math.min(a.lat,b.lat)-EPS&&p.lat<=Math.max(a.lat,b.lat)+EPS;

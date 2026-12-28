@@ -4,7 +4,7 @@
 <title>District Mapping Academy | FireOpsSim</title>
 <meta name="description" content="Learn your response area's real streets with interactive firefighter district maps, randomized street identification practice and timed knowledge tests.">
 <link rel="canonical" href="https://fireopssim.com/district-mapping-academy.html">
-<link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/site-shell.css"><link rel="stylesheet" href="/district-mapping-academy.css?v=phase2">
+<link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/site-shell.css"><link rel="stylesheet" href="/district-mapping-academy.css?v=phase3-gps">
 <script defer src="/site-shell.js"></script></head>
 <body class="site-refresh"><a class="skip-link" href="#main">Skip to main content</a>
 <header class="site-header"><nav class="nav shell"><a class="brand" href="/">FireOpsSim</a><a href="/academy.html">Academy</a></nav></header>
@@ -12,7 +12,11 @@
 <div class="dm-mast"><div><a href="/academy.html">Firefighter Academy</a><h1>District Mapping Academy</h1><p>Know your streets before the tones drop.</p></div><img src="/images/cinder/salute.webp" alt="" width="112" height="112"></div>
 <details class="dm-card" id="setup" open>
 <summary>Configure training area</summary>
-<p>Find a city or station address, load the surrounding roads, then draw your training boundary on the map.</p>
+<p>Load streets around your current location, or choose a city or station. You can then draw your training boundary.</p>
+<div class="dm-gps">
+<button class="dm-primary" id="use-gps" type="button">Use my GPS location &amp; load map</button>
+<p id="gps-status" class="dm-small" role="status">Uses your device location once, with permission. The surrounding map bounds are sent to public road-data services and the map center is saved on this device.</p>
+</div>
 <div class="dm-location">
 <label>Find a city or station address<input id="location-query" type="search" placeholder="Franktown or 123 Main St, City, CO"></label>
 <div class="dm-actions"><select id="location-state" aria-label="City state"><option value="">Any U.S. state</option></select><button type="button" id="find-city">Find city</button><button type="button" id="find-address">Find station address</button></div>
@@ -33,9 +37,16 @@
 </form></details>
 <p id="status" class="dm-status" role="status">Load a training area to get started.</p>
 <section class="dm-card dm-work" id="work" hidden aria-label="District map training">
-<div class="dm-top"><div><h2 id="district"></h2><p id="data-note" class="dm-small"></p></div><div class="dm-modes" role="group" aria-label="Training mode"><button id="learn" aria-pressed="true">Learn</button><button id="practice" aria-pressed="false">Practice</button><button id="test" aria-pressed="false">Test</button></div></div>
+<div class="dm-top"><div><h2 id="district"></h2><p id="data-note" class="dm-small"></p></div><div class="dm-modes" role="group" aria-label="Training mode"><button id="learn" aria-pressed="true">Learn</button><button id="practice" aria-pressed="false">Practice</button><button id="test" aria-pressed="false">Test</button><button id="response" aria-pressed="false">Virtual Response</button></div></div>
 <div id="start-panel" hidden><h3 id="start-title"></h3><label>Question type<select id="question-type"><option value="street">Street identification</option><option value="intersection">Intersections / connecting roads</option><option value="landmark">Stations and landmarks</option><option value="mixed">Mixed district knowledge</option></select></label><p id="start-info"></p><button id="start" class="dm-primary">Start</button></div>
+<section id="response-setup" hidden>
+<h3>Virtual Response</h3><p>Receive a simulated dispatch, then select the mapped street sequence from your training station to the destination.</p>
+<label>Starting station<select id="response-station"></select></label>
+<p id="response-setup-note" class="dm-small" role="status"></p><p class="dm-small">For address drills, use Learn → Add station / landmark → Dispatch address. Enter a verified public training address and mark it on the map. Otherwise the drill uses real street intersections as simulated dispatch locations.</p>
+<button id="response-start" class="dm-primary" type="button">Start response drill</button>
+</section>
 <div id="activity">
+<div id="response-dispatch" class="dm-dispatch" hidden><div class="dm-top"><strong id="response-progress"></strong><span id="response-count"></span></div><h3>Simulated dispatch</h3><p id="response-address"></p><p id="response-origin" class="dm-small"></p><p class="dm-small">Select the shortest connected street sequence that ends at the dispatch location. Map geometry only; not a recommended apparatus route.</p></div>
 <div id="imagery-tools" class="dm-imagery-tools" hidden>
   <div class="dm-actions" role="group" aria-label="Map views">
     <button id="road-view" type="button" aria-pressed="true">Street Map</button>
@@ -65,9 +76,11 @@
   <p class="dm-small">Imagery is provided by Google and may be incomplete or outdated. Verify coverage and local procedures.</p>
 </div>
 <div id="learn-panel"><section id="landmark-panel" class="dm-landmark-panel"><h3>Stations and landmarks</h3><div id="landmark-list"></div><p class="dm-small">Mark locations you have verified. No access codes or private information.</p><div class="dm-actions"><button id="export-profile" type="button">Export district setup</button><label class="dm-import">Import district setup<input id="import-profile" type="file" accept=".json,application/json"></label></div></section><label>Find a street<input id="search" type="search" placeholder="Search loaded street names"></label><div id="street-list" class="dm-streets" aria-label="Street list"></div></div>
+<section id="response-quiz" hidden><h3>Which streets will you take?</h3><div id="response-answers" class="dm-answers"></div><p id="response-feedback" role="status"></p><div class="dm-actions"><button id="response-next" class="dm-primary" disabled>Next dispatch</button><button id="response-finish">End drill</button></div></section>
 <div id="quiz" hidden><div class="dm-top"><strong id="progress"></strong><span id="timer" hidden aria-label="Time remaining"></span></div><h3 id="question-prompt">Identify the blue highlighted street.</h3><div id="answers" class="dm-answers"></div><p id="feedback" role="status"></p><div class="dm-actions"><button id="next" class="dm-primary" disabled>Next question</button><button id="finish">End session</button></div></div>
 </div>
+<section id="response-results" hidden tabindex="-1"><h3>Response drill results</h3><p id="response-score" class="dm-score"></p><p id="response-detail"></p><div id="response-review"></div><div class="dm-actions"><button id="response-retry" class="dm-primary">New dispatch drill</button><button id="response-learn">Return to Learn</button></div></section>
 <div id="results" hidden tabindex="-1"><h3>Session results</h3><p id="score" class="dm-score"></p><p id="score-detail"></p><div id="review"></div><div class="dm-actions"><button id="retry" class="dm-primary">New session</button><button id="return-learn">Return to Learn</button></div></div>
 </section>
 <p class="dm-note">Training only. Road data may be incomplete or outdated. Confirm street names, district boundaries, apparatus access and routing with your department’s approved maps and procedures. This tool is not dispatch or navigation software and does not certify a qualification.</p>
-</main><script type="module" src="/js/district-mapping-academy.js?v=phase2"></script></body></html>
+</main><script type="module" src="/js/district-mapping-academy.js?v=phase3-gps"></script></body></html>

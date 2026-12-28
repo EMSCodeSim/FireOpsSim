@@ -53,6 +53,22 @@ try:
             expect(page.locator("#location-results button")).to_have_count(1)
             page.locator("#location-results button").click()
             expect(page.locator("#lat")).to_have_value("39.39")
+            # One-shot GPS: denied access must preserve the selected center,
+            # then browser-provided coordinates auto-load without manual entry.
+            page.evaluate("""()=>Object.defineProperty(navigator,'geolocation',{configurable:true,value:{getCurrentPosition(ok,fail){fail({code:1})}}})""")
+            page.locator("#use-gps").click()
+            expect(page.locator("#gps-status")).to_contain_text("permission denied")
+            expect(page.locator("#lat")).to_have_value("39.39")
+            page.evaluate("()=>delete navigator.geolocation")
+            page.context.grant_permissions(["geolocation"],origin=BASE)
+            page.context.set_geolocation({"latitude":39.39012,"longitude":-104.75012,"accuracy":15})
+            page.locator("#use-gps").click()
+            expect(page.locator("#district")).to_have_text("Current location — training area")
+            expect(page.locator("#street-list button")).to_have_count(5)
+            expect(page.locator("#lat")).to_have_value("39.3901")
+            expect(page.locator("#lon")).to_have_value("-104.7501")
+            assert page.evaluate("JSON.parse(localStorage.getItem('fos-district-map-v1')).area.lat") == 39.3901
+            page.locator("#setup summary").click()
             page.locator("#preset").click()
             page.locator("#km").fill("6")
             page.locator("#load").click()
@@ -183,9 +199,53 @@ try:
             expect(page.locator("#map-attribution")).to_contain_text("U.S. Census Bureau")
             page.locator("#search").fill("State Hwy 83")
             expect(page.locator("#street-list button")).to_have_text("State Hwy 83")
+            page.locator("#response").click()
+            expect(page.locator("#response-station option")).to_contain_text("Demo station")
+            expect(page.locator("#response-start")).to_be_enabled()
+            page.locator("#response-start").click()
+            expect(page.locator("#response-address")).to_contain_text("Intersection:")
+            expect(page.locator("#response-origin")).to_contain_text("fictional")
+            expect(page.locator("#learn")).to_be_disabled()
+            page.locator("#zoom-in").click()
+            page.locator("#reset-map").click()
+            page.locator("#response-answers button").first.click()
+            expect(page.locator("#response-feedback")).to_contain_text("Mapped route:")
+            expect(page.locator("#response-answers [data-correct=true]")).to_have_count(1)
+            page.locator("#response-next").click()
+            expect(page.locator("#response-progress")).to_contain_text("Dispatch 2")
+            page.once("dialog",lambda d:d.accept())
+            page.locator("#response-finish").click()
+            expect(page.locator("#response-detail")).to_contain_text("1 answered")
+            expect(page.locator("#response-review .dm-review")).to_have_count(10)
+            page.locator("#response-learn").click()
+            expect(page.locator("#builder")).to_be_visible()
+            if width==1440:
+                # Import a training station and destination snapped to real fixture road geometry.
+                profile=page.evaluate("""async()=>{
+                  const c=await import('/js/district-mapping-core.js'),s=await import('/js/district-mapping-sources.js'),r=await import('/js/district-mapping-response.js');
+                  const data=JSON.parse(localStorage.getItem('fos-district-map-v1'));
+                  const district={...c.normalize(data.raw,c.boundsFor(data.area)),area:data.area,profile:{polygon:[],landmarks:[]}};
+                  const q=r.responseScenarios(r.responseNetwork(district),'demo-origin')[0];
+                  return {version:1,area:data.area,profile:{polygon:[],landmarks:[{id:'station',name:'Fixture station',type:'Fire station',...q.station.point},{id:'address',name:'Verified fixture address',type:'Dispatch address',...q.target.point}]}};
+                }""")
+                page.once("dialog",lambda d:d.accept())
+                page.locator("#import-profile").set_input_files({"name":"response.json","mimeType":"application/json","buffer":json.dumps(profile).encode()})
+                expect(page.locator("#builder-status")).to_contain_text("District setup imported")
+                page.locator("#response").click()
+                page.locator("#response-station").select_option("station")
+                page.locator("#response-start").click()
+                expect(page.locator("#response-address")).to_have_text("Training address: Verified fixture address")
+                expect(page.locator("#response-origin")).to_have_text("From Fixture station")
+                page.locator("#response-answers button").first.click()
+                expect(page.locator("#response-feedback")).to_contain_text("Mapped route:")
+                page.once("dialog",lambda d:d.accept())
+                page.locator("#response-finish").click()
+                page.locator("#response-retry").click()
+                expect(page.locator("#response-setup")).to_be_visible()
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
             assert not errors, errors
             page.close()
-            print(f"{width}px (embed configured={configured}): imagery, learn, practice, test, timeout, cache, error fallback and layout passed")
+            print(f"{width}px (embed configured={configured}): imagery, learn, practice, test, timeout, cache, error fallback, virtual response, GPS permission / auto-load and layout passed")
         browser.close()
 finally:
     server.terminate()
