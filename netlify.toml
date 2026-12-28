@@ -1,5 +1,7 @@
+"$schema" = "https://open-api.netlify.com/netlify.schema.json"
+
 [build]
-  command = "node tools/test-starter-kit-registration.mjs && node tools/test-roadmap-learning-hub.mjs && python3 -m pip install --target /tmp/starter-kit-deps reportlab==4.2.5 openpyxl==3.1.5 && PYTHONPATH=/tmp/starter-kit-deps python3 tools/build-starter-kit.py"
+  command = "node tools/test-district-mapping.mjs && node tools/build-district-mapping-imagery.mjs && node tools/test-starter-kit-registration.mjs && node tools/test-roadmap-learning-hub.mjs && python3 -m pip install --target /tmp/starter-kit-deps reportlab==4.2.5 openpyxl==3.1.5 && PYTHONPATH=/tmp/starter-kit-deps python3 tools/build-starter-kit.py"
   publish = "."
   functions = "netlify/functions"
 
