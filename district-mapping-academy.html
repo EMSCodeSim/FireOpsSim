@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>District Mapping Academy | FireOpsSim</title>
+<meta name="description" content="Learn your response area's real streets with interactive firefighter district maps, randomized street identification practice and timed knowledge tests.">
+<link rel="canonical" href="https://fireopssim.com/district-mapping-academy.html">
+<link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/site-shell.css"><link rel="stylesheet" href="/district-mapping-academy.css">
+<script defer src="/site-shell.js"></script></head>
+<body class="site-refresh"><a class="skip-link" href="#main">Skip to main content</a>
+<header class="site-header"><nav class="nav shell"><a class="brand" href="/">FireOpsSim</a><a href="/academy.html">Academy</a></nav></header>
+<main class="dm-wrap" id="main">
+<div class="dm-mast"><div><a href="/academy.html">Firefighter Academy</a><h1>District Mapping Academy</h1><p>Know your streets before the tones drop.</p></div><img src="/images/cinder/salute.webp" alt="" width="112" height="112"></div>
+<details class="dm-card" id="setup" open>
+<summary>Configure training area</summary>
+<p>Choose a square around your station or district. This is a practice area, not an official jurisdiction boundary.</p>
+<form id="area-form">
+<label>Training area name<input id="area-name" required maxlength="90" value="Franktown, Colorado — training area"></label>
+<div class="dm-fields">
+<label>Center latitude<input id="lat" type="number" min="-80" max="80" step="any" required value="39.39138"></label>
+<label>Center longitude<input id="lon" type="number" min="-179" max="179" step="any" required value="-104.75275"></label>
+<label>Map width (km)<input id="km" type="number" min="1" max="10" step="1" required value="5"></label>
+</div>
+<p class="dm-small">To find coordinates, open <a target="_blank" rel="noopener" href="https://www.openstreetmap.org/">OpenStreetMap</a> and select a location to find its latitude and longitude. Only the selected map bounds are sent to the public map-data service.</p>
+<div class="dm-actions"><button class="dm-primary" id="load" type="submit">Load district streets</button><button id="preset" type="button">Franktown preset</button><button id="clear" type="button">Clear saved map</button></div>
+<p class="dm-small">If the map service is unavailable, <button id="export-query" type="button">Open area query in Overpass Turbo</button>, run it, then export the raw data as JSON and import it here. <label class="dm-import">Import map data<input id="import" type="file" accept=".json,application/json"></label></p>
+</form></details>
+<p id="status" class="dm-status" role="status">Load a training area to get started.</p>
+<section class="dm-card dm-work" id="work" hidden aria-label="District map training">
+<div class="dm-top"><div><h2 id="district"></h2><p id="data-note" class="dm-small"></p></div><div class="dm-modes" role="group" aria-label="Training mode"><button id="learn" aria-pressed="true">Learn</button><button id="practice" aria-pressed="false">Practice</button><button id="test" aria-pressed="false">Test</button></div></div>
+<div id="start-panel" hidden><h3 id="start-title"></h3><p id="start-info"></p><button id="start" class="dm-primary">Start</button></div>
+<div id="activity">
+<div class="dm-map-head"><p id="map-instructions">Street names are visible. Zoom in to read labels.</p><div id="map-tools" class="dm-actions" role="group" aria-label="Map controls"><button id="zoom-out" aria-label="Zoom out">−</button><button id="zoom-in" aria-label="Zoom in">+</button><button id="reset-map">Reset map</button></div></div>
+<div class="dm-map"><canvas id="map" role="img" aria-label="Road map with north at the top"></canvas><div class="dm-north" aria-hidden="true">↑ N</div><a class="dm-credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors · ODbL</a></div>
+<div id="learn-panel"><label>Find a street<input id="search" type="search" placeholder="Search loaded street names"></label><div id="street-list" class="dm-streets" aria-label="Street list"></div></div>
+<div id="quiz" hidden><div class="dm-top"><strong id="progress"></strong><span id="timer" hidden aria-label="Time remaining"></span></div><h3>Identify the blue highlighted street.</h3><div id="answers" class="dm-answers"></div><p id="feedback" role="status"></p><div class="dm-actions"><button id="next" class="dm-primary" disabled>Next question</button><button id="finish">End session</button></div></div>
+</div>
+<div id="results" hidden tabindex="-1"><h3>Session results</h3><p id="score" class="dm-score"></p><p id="score-detail"></p><div id="review"></div><div class="dm-actions"><button id="retry" class="dm-primary">New session</button><button id="return-learn">Return to Learn</button></div></div>
+</section>
+<p class="dm-note">Training only. Road data may be incomplete or outdated. Confirm street names, district boundaries, apparatus access and routing with your department’s approved maps and procedures. This tool is not dispatch or navigation software and does not certify a qualification.</p>
+</main><script type="module" src="/js/district-mapping-academy.js"></script></body></html>

@@ -425,4 +425,10 @@
   <url><loc>https://fireopssim.com/academy.html</loc></url>
   <url><loc>https://fireopssim.com/crew-challenge.html</loc></url>
   <url><loc>https://fireopssim.com/engine-bay.html</loc></url>
+  <url>
+    <loc>https://fireopssim.com/district-mapping-academy.html</loc>
+    <lastmod>2026-12-27</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
 </urlset>

@@ -1,0 +1,24 @@
+import assert from 'node:assert/strict';
+import {boundsFor, queryFor, normalize, questionsFor, score, FRANKTOWN} from '../js/district-mapping-core.js';
+const bounds=boundsFor(FRANKTOWN);
+assert.throws(()=>boundsFor({lat:NaN,lon:0,km:1}));
+assert.throws(()=>boundsFor({lat:0,lon:0,km:11}));
+assert.match(queryFor(bounds),/out tags geom/);
+const names=['Oak','Elm','First','Second','Third','Oak'];
+const elements=names.map((name,i)=>({type:'way',tags:{name,highway:'residential'},geometry:[{lat:FRANKTOWN.lat+i*.001,lon:bounds.west-.01},{lat:FRANKTOWN.lat+i*.001,lon:bounds.east+.01}]}));
+elements.push({type:'way',tags:{highway:'residential'},geometry:[{lat:FRANKTOWN.lat,lon:FRANKTOWN.lon},{lat:FRANKTOWN.lat+.002,lon:FRANKTOWN.lon}]});
+const map=normalize({elements},bounds);
+assert.equal(map.streets.length,5);assert.equal(map.roads.length,7);
+assert.ok(map.roads[0].segments[0][0].lon>=bounds.west-1e-9);
+assert.ok(map.roads[0].segments[0][1].lon<=bounds.east+1e-9);
+assert.throws(()=>normalize({elements:[],remark:'timeout'},bounds));
+assert.throws(()=>normalize({elements:[]},bounds));
+assert.equal(questionsFor(map.streets.slice(0,3)).length,0);
+for(let i=0;i<50;i++){
+ const q=questionsFor(map.streets);
+ assert.equal(q.length,5);assert.equal(new Set(q.map(x=>x.target.key)).size,5);
+ for(const item of q){assert.equal(new Set(item.choices.map(x=>x.key)).size,4);assert.ok(item.choices.some(x=>x.key===item.target.key));}
+ assert.deepEqual(score(q,q.map(x=>x.target.key)),{correct:5,total:5,answered:5,percent:100});
+ assert.deepEqual(score(q,[q[0].target.key]),{correct:1,total:5,answered:1,percent:20});
+}
+console.log('District mapping core tests passed');
