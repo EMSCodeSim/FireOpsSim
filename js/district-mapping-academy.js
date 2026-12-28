@@ -1,4 +1,4 @@
-import {FRANKTOWN,boundsFor,queryFor,normalize,questionsFor,score,contextLabelVisible} from './district-mapping-core.js';
+import {FRANKTOWN,boundsFor,queryFor,normalize,questionsFor,score} from './district-mapping-core.js';
 import {imageryPoint,imageryUrls} from './district-mapping-imagery.js';
 import {loadRoadData,loadSurroundingRoadData} from './district-mapping-sources.js';
 import {TYPES,inside,validateBoundary,roadsWithin,streetsFor,validateProfile,districtQuestions,profileKey} from './district-mapping-builder.js';
@@ -174,10 +174,10 @@ function draw(){
     if(edit?.kind==='boundary')for(const p of poly){const q=transform(p,w,h);ctx.beginPath();ctx.arc(q.x,q.y,5,0,2*Math.PI);ctx.fillStyle='#1559c5';ctx.fill();}
   }
   if(target){for(const road of district.roads.filter(r=>r.key===target)){path(road);ctx.strokeStyle='#fff';ctx.lineWidth=8;ctx.stroke();ctx.strokeStyle='#1559c5';ctx.lineWidth=5.5;ctx.stroke();}}
-  if(mode==='learn'||mode==='response'||streetQuestion()||(mode==='practice'&&answers[index]!==undefined)){
+  if(mode==='learn'||mode==='response'){
     const occupied=[];ctx.font='600 12px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';
     const entries=[...labels].sort(([a,av],[z,zv])=>a===target?-1:z===target?1:zv.len-av.len);
-    for(const [key,l] of entries){if(streetQuestion()&&!contextLabelVisible(key,target,mode==='practice'&&answers[index]!==undefined))continue;const width=ctx.measureText(l.label).width+10, rect={x:l.x-width/2,y:l.y-9,w:width,h:19};
+    for(const [key,l] of entries){const width=ctx.measureText(l.label).width+10, rect={x:l.x-width/2,y:l.y-9,w:width,h:19};
       if(rect.x<3||rect.x+width>w-3||occupied.some(r=>r.x<rect.x+rect.w&&r.x+r.w>rect.x&&r.y<rect.y+rect.h&&r.y+r.h>rect.y))continue;
       occupied.push(rect);ctx.fillStyle=key===target?'#1559c5':'rgba(255,255,255,.94)';ctx.fillRect(rect.x,rect.y,rect.w,rect.h);ctx.fillStyle=key===target?'#fff':'#23384b';ctx.fillText(l.label,l.x,l.y);
     }
@@ -246,7 +246,7 @@ function renderQuestion(){
   $('answers').replaceChildren();$('feedback').textContent='';$('next').disabled=true;$('next').textContent=index===questions.length-1?'Finish session':'Next question';
   for(const choice of question.choices){const el=button(choice.label,()=>choose(choice.key));el.dataset.key=choice.key;$('answers').append(el);}
   $('question-prompt').textContent=question.target.kind==='intersection'?'Which pair of roads meets at the blue marker?':question.target.kind==='landmark'?'Identify the station or landmark at the blue marker.':'Identify the blue highlighted street.';
-  $('map-instructions').textContent=question.target.kind==='street'?'Identify the blue street. Nearby road names and saved landmarks are clues; only the answer street is hidden. Pan or zoom for context.':'Location labels are hidden. Identify the blue marker.';
+  $('map-instructions').textContent=question.target.kind==='street'?'Identify the blue street. Street names are hidden; use road shapes, connections and saved landmarks. Pan or zoom for context.':'Location labels are hidden. Identify the blue marker.';
   show('map-tools',streetQuestion());show('context-note',streetQuestion());
   canvas.style.touchAction=streetQuestion()?'none':'pan-y';canvas.tabIndex=streetQuestion()?0:-1;
   if(streetQuestion())ensureContext();
@@ -410,7 +410,7 @@ function renderQuestionType(){
   const n=districtQuestions(district,select.value).length;
   $('start').disabled=!n;
   $('start-title').textContent=mode==='practice'?'District knowledge practice':'Timed district knowledge test';
-  $('start-info').textContent=n?(mode==='practice'?n+' randomized questions. Get feedback immediately after each answer.':n+' randomized questions · '+n+' minute'+(n===1?'':'s')+' total. Street answers and feedback remain hidden until completion; nearby road names are shown as clues.'):'Add more verified locations or load a larger training area. Each question type needs at least four distinct answers.';
+  $('start-info').textContent=n?(mode==='practice'?n+' randomized questions. Get feedback immediately after each answer.':n+' randomized questions · '+n+' minute'+(n===1?'':'s')+' total. Street names are hidden on the map; answers and feedback remain hidden until completion.'):'Add more verified locations or load a larger training area. Each question type needs at least four distinct answers.';
 }
 $('question-type').onchange=renderQuestionType;
 function prepareResponse(){
