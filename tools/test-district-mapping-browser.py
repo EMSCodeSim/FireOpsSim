@@ -42,7 +42,19 @@ try:
             page.add_init_script("localStorage.setItem('fos-stage-prompt-seen-v1','1')")
             errors = []
             page.on("pageerror", lambda e: errors.append(str(e)))
+            page.goto(BASE + "/roadmap/")
+            expect(page.locator(".launch-mapping")).to_contain_text("District Mapping Academy")
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+            page.locator(".launch-mapping").click()
+            expect(page.locator("#roadmap-training-return")).to_be_visible()
+            assert urlparse(page.url).query == "source=roadmap"
+            expect(page.locator("#use-gps")).to_be_visible()
+            page.locator("#roadmap-training-return").click()
+            expect(page.locator("#drills a[href*='district-mapping-academy']")).to_be_visible()
+            page.locator("#drills a[href*='district-mapping-academy']").click()
+            expect(page.locator("#roadmap-training-return")).to_be_visible()
             page.goto(BASE + "/district-mapping-academy.html")
+            expect(page.locator("#roadmap-training-return")).to_be_hidden()
             setup_sat = parse_qs(urlparse(page.locator("#setup-satellite").get_attribute("href")).query)
             assert setup_sat["basemap"] == ["satellite"] and setup_sat["center"] == ["39.391380,-104.752750"]
             page.locator("#lat").fill("39.4")
@@ -245,7 +257,7 @@ try:
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
             assert not errors, errors
             page.close()
-            print(f"{width}px (embed configured={configured}): imagery, learn, practice, test, timeout, cache, error fallback, virtual response, GPS permission / auto-load and layout passed")
+            print(f"{width}px (embed configured={configured}): imagery, learn, practice, test, timeout, cache, error fallback, virtual response, GPS permission / auto-load, Roadmap hub selection and layout passed")
         browser.close()
 finally:
     server.terminate()

@@ -7,6 +7,7 @@ import {responseNetwork,responseScenarios} from './district-mapping-response.js'
 import {deviceLocation} from './district-mapping-gps.js';
 import {embedKey} from './district-mapping-imagery-config.js';
 const $=id=>document.getElementById(id), show=(id,value)=>{$(id).hidden=!value;};
+show('roadmap-training-return',new URLSearchParams(location.search).get('source')==='roadmap');
 const CACHE='fos-district-map-v1', MAX_SIZE=4_000_000;
 let district=null, mode='learn', phase='idle', questions=[], answers=[], index=0, deadline=0, timerId, selected=null, busy=false;
 let view={x:0,y:0,zoom:1}, pointer=null, imageryMode='road', edit=null, selectedMark=null, locationBusy=false,gpsPending=false;
