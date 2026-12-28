@@ -53,6 +53,22 @@ try:
             expect(page.locator("#location-results button")).to_have_count(1)
             page.locator("#location-results button").click()
             expect(page.locator("#lat")).to_have_value("39.39")
+            # One-shot GPS: denied access must preserve the selected center,
+            # then browser-provided coordinates auto-load without manual entry.
+            page.evaluate("""()=>Object.defineProperty(navigator,'geolocation',{configurable:true,value:{getCurrentPosition(ok,fail){fail({code:1})}}})""")
+            page.locator("#use-gps").click()
+            expect(page.locator("#gps-status")).to_contain_text("permission denied")
+            expect(page.locator("#lat")).to_have_value("39.39")
+            page.evaluate("()=>delete navigator.geolocation")
+            page.context.grant_permissions(["geolocation"],origin=BASE)
+            page.context.set_geolocation({"latitude":39.39012,"longitude":-104.75012,"accuracy":15})
+            page.locator("#use-gps").click()
+            expect(page.locator("#district")).to_have_text("Current location — training area")
+            expect(page.locator("#street-list button")).to_have_count(5)
+            expect(page.locator("#lat")).to_have_value("39.3901")
+            expect(page.locator("#lon")).to_have_value("-104.7501")
+            assert page.evaluate("JSON.parse(localStorage.getItem('fos-district-map-v1')).area.lat") == 39.3901
+            page.locator("#setup summary").click()
             page.locator("#preset").click()
             page.locator("#km").fill("6")
             page.locator("#load").click()
@@ -229,7 +245,7 @@ try:
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
             assert not errors, errors
             page.close()
-            print(f"{width}px (embed configured={configured}): imagery, learn, practice, test, timeout, cache, error fallback, virtual response and layout passed")
+            print(f"{width}px (embed configured={configured}): imagery, learn, practice, test, timeout, cache, error fallback, virtual response, GPS permission / auto-load and layout passed")
         browser.close()
 finally:
     server.terminate()

@@ -4,11 +4,12 @@ import {loadRoadData} from './district-mapping-sources.js';
 import {TYPES,inside,validateBoundary,roadsWithin,streetsFor,validateProfile,districtQuestions,profileKey} from './district-mapping-builder.js';
 import {STATE_OPTIONS,requestLocation} from './district-mapping-location.js';
 import {responseNetwork,responseScenarios} from './district-mapping-response.js';
+import {deviceLocation} from './district-mapping-gps.js';
 import {embedKey} from './district-mapping-imagery-config.js';
 const $=id=>document.getElementById(id), show=(id,value)=>{$(id).hidden=!value;};
 const CACHE='fos-district-map-v1', MAX_SIZE=4_000_000;
 let district=null, mode='learn', phase='idle', questions=[], answers=[], index=0, deadline=0, timerId, selected=null, busy=false;
-let view={x:0,y:0,zoom:1}, pointer=null, imageryMode='road', edit=null, selectedMark=null, locationBusy=false;
+let view={x:0,y:0,zoom:1}, pointer=null, imageryMode='road', edit=null, selectedMark=null, locationBusy=false,gpsPending=false;
 let responseNet=null,responseItems=[],responseIndex=0,responseAnswers=[],responseStarted=0,responseRevealed=false;
 const PROFILES='fos-district-profiles-v2';
 const canvas=$('map'), ctx=canvas.getContext('2d');
@@ -60,7 +61,7 @@ function configureImagery(next='road'){
 $('road-view').onclick=()=>configureImagery('road');
 $('satellite-view').onclick=()=>configureImagery('satellite');
 $('street-view').onclick=()=>configureImagery('street');
-function setBusy(value){busy=value;for(const id of ['load','preset','clear','import','export-query']) $(id).disabled=value;}
+function setBusy(value){busy=value;for(const id of ['load','preset','clear','import','export-query','use-gps']) $(id).disabled=value||(id==='use-gps'&&locationBusy);}
 function savedProfiles(){try{return JSON.parse(localStorage.getItem(PROFILES)||'{}')||{};}catch{return {};}}
 function loadProfile(area,bounds){try{return validateProfile(savedProfiles()[profileKey(area)],bounds);}catch{return {polygon:[],landmarks:[]};}}
 function persistProfile(){
@@ -91,8 +92,8 @@ async function load(){
   setBusy(true);status('Loading district road geometry…');
   try{
     const raw=await loadRoadData(area,fetch,status);status('District map loaded. Your previous map is replaced on this device.');
-    setDistrict(area,raw);
-  }catch(error){status('Unable to load map: '+error.message+' Try again later, reduce the area, or import a saved Overpass JSON file. Any previous map remains available.',true);}
+    setDistrict(area,raw);return true;
+  }catch(error){status('Unable to load map: '+error.message+' Try again later, reduce the area, or import a saved Overpass JSON file. Any previous map remains available.',true);return false;}
   finally{setBusy(false);}
 }
 $('area-form').addEventListener('submit',e=>{e.preventDefault();load();});
@@ -198,7 +199,7 @@ function lockSession(locked){
   $('setup').open=false;$('setup').style.display=locked?'none':'';
 }
 function selectMode(next){
-  if(!district||phase==='playing'||edit)return;
+  if(!district||phase==='playing'||edit||gpsPending)return;
   clearInterval(timerId);mode=next;phase='idle';selected=null;selectedMark=null;answers=[];questions=[];index=0;
   for(const id of ['learn','practice','test','response'])$(id).setAttribute('aria-pressed',String(id===mode));
   responseItems=[];responseAnswers=[];responseIndex=0;responseRevealed=false;deadline=0;
@@ -212,7 +213,7 @@ function selectMode(next){
 }
 for(const id of ['learn','practice','test','response'])$(id).onclick=()=>selectMode(id);
 $('start').onclick=()=>{
-  if(!district||phase!=='idle'||mode==='learn')return;
+  if(!district||phase!=='idle'||mode==='learn'||busy)return;
   questions=districtQuestions(district,$('question-type').value);if(!questions.length)return;
   answers=[];index=0;phase='playing';deadline=mode==='test'?Date.now()+questions.length*60000:0;
   lockSession(true);show('start-panel',false);show('activity',true);show('learn-panel',false);show('builder',false);show('map-tools',false);show('quiz',true);show('timer',mode==='test');
@@ -252,7 +253,7 @@ for(const option of STATE_OPTIONS){const el=document.createElement('option');el.
 async function findLocation(address){
   if(locationBusy||busy||edit||phase==='playing')return;
   const query=$('location-query').value;locationBusy=true;
-  $('find-city').disabled=$('find-address').disabled=true;
+  $('find-city').disabled=$('find-address').disabled=$('use-gps').disabled=true;
   $('location-results').replaceChildren();$('location-status').textContent='Searching U.S. Census location data…';
   try{
     const entries=await requestLocation(address?'address':'city',query,$('location-state').value);
@@ -263,8 +264,28 @@ async function findLocation(address){
       $('location-status').textContent='Location selected. Load district streets to continue.';$('location-results').replaceChildren();
     }));
   }catch(error){$('location-status').textContent=error.message+' You can still enter coordinates or use the Franktown preset.';}
-  finally{locationBusy=false;$('find-city').disabled=$('find-address').disabled=false;}
+  finally{locationBusy=false;$('find-city').disabled=$('find-address').disabled=false;$('use-gps').disabled=busy;}
 }
+// GPS is initiated only by this button. Lock controls while waiting so a late
+// permission response cannot overwrite another location or interrupt a drill.
+$('use-gps').onclick=async()=>{
+  if(locationBusy||busy||edit||phase==='playing')return;
+  const km=$('km').valueAsNumber;
+  if(!Number.isFinite(km)||km<1||km>10){$('gps-status').textContent='Choose a map width from 1 to 10 km first.';return;}
+  const controls=[...$('setup').querySelectorAll('button,input,select'),...['learn','practice','test','response','start','response-start','draw-boundary','add-landmark','reset-boundary','import-profile'].map($)];
+  const previous=controls.map(el=>el.disabled);
+  locationBusy=true;gpsPending=true;controls.forEach(el=>el.disabled=true);
+  $('gps-status').textContent='Requesting your current location…';
+  let result;
+  try{result=await deviceLocation(navigator.geolocation,km);}
+  catch(error){$('gps-status').textContent=error.message+' You can still search for a city or station or use manual coordinates.';}
+  finally{locationBusy=false;gpsPending=false;controls.forEach((el,i)=>el.disabled=previous[i]);}
+  if(!result)return;
+  fill(result.area);$('location-results').replaceChildren();
+  $('gps-status').textContent='Location found (reported accuracy '+result.accuracy+' m). Loading nearby streets…';
+  const loaded=await load();
+  $('gps-status').textContent=loaded?'Location found (reported accuracy '+result.accuracy+' m). Nearby streets loaded.':'Location found, but roads could not be loaded. Retry Load district streets or choose another area.';
+};
 $('find-city').onclick=()=>findLocation(false);$('find-address').onclick=()=>findLocation(true);
 $('location-query').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();findLocation(false);}};
 for(const type of TYPES){const el=document.createElement('option');el.value=type;el.textContent=type;$('landmark-type').append(el);}
@@ -387,7 +408,7 @@ function updateResponseStart(){
 }
 $('response-station').onchange=updateResponseStart;
 $('response-start').onclick=()=>{
-  if(mode!=='response'||phase!=='idle'||!responseNet)return;
+  if(mode!=='response'||phase!=='idle'||!responseNet||busy)return;
   responseItems=responseScenarios(responseNet,$('response-station').value);if(!responseItems.length)return;
   phase='playing';responseIndex=0;responseAnswers=[];responseStarted=Date.now();responseRevealed=false;
   lockSession(true);show('response-setup',false);show('activity',true);show('response-dispatch',true);show('response-quiz',true);show('map-tools',true);

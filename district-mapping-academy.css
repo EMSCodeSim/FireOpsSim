@@ -15,3 +15,4 @@
 .dm-north{pointer-events:none}
 #map[data-edit]~.dm-credit{pointer-events:none}
 #response-setup,#response-quiz,#response-results{margin-top:16px}.dm-dispatch{background:#eef4fb;border:1px solid #b8c9dc;border-left:5px solid #b91c1c;border-radius:10px;padding:13px;margin:14px 0}.dm-dispatch #response-address{font-size:1.2rem;font-weight:800;overflow-wrap:anywhere}#response-answers{grid-template-columns:1fr}#response-feedback{overflow-wrap:anywhere}#response-station{display:block;width:100%}@media(max-width:600px){.dm-modes button{flex:1 1 42%}}
+.dm-gps{padding:12px 0 4px}.dm-gps button{max-width:100%;white-space:normal}.dm-gps #gps-status{overflow-wrap:anywhere}
