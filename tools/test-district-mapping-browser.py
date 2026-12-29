@@ -323,6 +323,62 @@ try:
             expect(page.locator("#response-review .dm-review")).to_have_count(10)
             page.locator("#response-learn").click()
             expect(page.locator("#builder")).to_be_visible()
+            if width in (1440,390) and not configured:
+                # Saved map and three map-tap flows, including no target reveal in Test.
+                page.locator("#save-district").click()
+                expect(page.locator("#save-district-status")).to_contain_text("snapshot saved")
+                page.locator("#setup > summary").click()
+                expect(page.locator("#saved-districts .dm-saved-row")).to_have_count(1)
+                page.once("dialog",lambda d:d.accept())
+                page.locator("#saved-districts .dm-saved-row button").first.click()
+                expect(page.locator("#status")).to_contain_text("Saved district restored")
+                page.locator("#practice").click()
+                page.locator("#exercise").select_option("find")
+                page.locator("#difficulty").select_option("all")
+                page.locator("#start").click()
+                expect(page.locator("#question-prompt")).to_contain_text("Find ")
+                expect(page.locator("#focus-target")).to_be_hidden()
+                assert page.evaluate("window.mapLabels")==[]
+                # Select a segment of the requested street with the map at default zoom.
+                target=page.locator("#question-prompt").inner_text()[5:]
+                point=page.evaluate("""async name=>{
+                  const c=await import('/js/district-mapping-core.js'),d=JSON.parse(localStorage.getItem('fos-district-map-v1')),b=c.boundsFor(d.area);
+                  const road=c.normalize(d.raw,b).roads.find(r=>r.label===name);
+                  const [a,z]=road.segments[Math.floor(road.segments.length/2)],p={lat:(a.lat+z.lat)/2,lon:(a.lon+z.lon)/2};
+                  const map=document.getElementById('map'),w=map.clientWidth,h=map.clientHeight,size=Math.min(w,h)*.91;
+                  return {x:w/2+((p.lon-b.west)/(b.east-b.west)-.5)*size,y:h/2+((b.north-p.lat)/(b.north-b.south)-.5)*size};
+                }""",target)
+                page.locator("#map").click(position=point)
+                expect(page.locator("#tap-submit")).to_be_enabled()
+                page.locator("#tap-submit").click()
+                expect(page.locator("#feedback")).to_contain_text("Correct!")
+                page.once("dialog",lambda d:d.accept())
+                page.locator("#finish").click()
+                page.locator("#return-learn").click()
+                expect(page.locator("#week-rounds")).not_to_have_text("0 rounds")
+                page.locator("#test").click()
+                page.locator("#exercise").select_option("dispatch")
+                page.locator("#question-seconds").select_option("15")
+                page.locator("#start").click()
+                expect(page.locator("#question-prompt")).to_contain_text("Locate simulated dispatch:")
+                expect(page.locator("#focus-target")).to_be_hidden()
+                assert page.evaluate("window.mapLabels")==[]
+                page.locator("#tap-center").click()
+                page.locator("#tap-submit").click()
+                expect(page.locator("#feedback")).to_have_text("Answer recorded.")
+                assert page.evaluate("window.mapLabels")==[]
+                page.locator("#next").click()
+                page.clock.fast_forward(16000)
+                expect(page.locator("#feedback")).to_have_text("Answer recorded.")
+                expect(page.locator("#next")).to_be_enabled()
+                page.once("dialog",lambda d:d.accept())
+                page.locator("#finish").click()
+                expect(page.locator("#review")).to_contain_text("Time expired")
+                page.locator("#return-learn").click()
+                page.locator("#practice").click()
+                page.locator("#exercise").select_option("name")
+                page.locator("#question-seconds").select_option("0")
+                page.locator("#learn").click()
             if width==1440:
                 # Import a training station and destination snapped to real fixture road geometry.
                 profile=page.evaluate("""async()=>{

@@ -32,3 +32,21 @@ body.dm-playing{overflow-anchor:none;scroll-behavior:auto}
 body.dm-playing .dm-map-head .dm-actions{display:grid;grid-template-columns:auto auto 1fr 1fr;width:100%;gap:5px}body.dm-playing .dm-map-head .dm-actions button{min-width:0;padding:6px 7px}
 .dm-scale{bottom:30px}
 @media(max-width:350px){body.dm-playing .dm-map-head .dm-actions{grid-template-columns:repeat(2,minmax(0,1fr));}body.dm-playing .dm-map-head p{font-size:.78rem}body.dm-playing .dm-map canvas{height:250px}}
+
+/* Driver/operator academy: compact command bar and assessment workspace. */
+body.site-refresh{background:#f1f4f7}.dm-wrap{width:min(1180px,calc(100% - 32px));margin-top:20px}
+.dm-mast{background:#172b40;border-radius:12px;padding:22px 26px;border-bottom:3px solid #c43c35;justify-content:space-between}
+.dm-mast h1{font-size:clamp(1.6rem,3.6vw,2.4rem);letter-spacing:-.025em}.dm-mast p{color:#d1dbe7;font-size:.95rem;margin-bottom:0}.dm-mast a{font-size:.82rem}
+.dm-brand-mark{color:#fff;font-size:1.7rem;font-weight:900;letter-spacing:.13em;border-left:2px solid #d34b42;padding-left:16px;line-height:1.1;white-space:nowrap}
+.dm-brand-mark span{display:block;font-size:.62rem;letter-spacing:.12em;color:#d1dbe7;margin-top:7px}
+.dm-card{border-radius:12px;box-shadow:0 2px 8px #172b4009}.dm-work{padding:20px}.dm-modes{gap:4px;background:#e9eef3;padding:4px;border-radius:9px}
+.dm-modes button{border:0;background:transparent;border-radius:6px;min-height:42px;padding:8px 14px}.dm-modes button[aria-pressed=true]{background:#233e56;color:white;box-shadow:0 1px 4px #172b4030}
+.dm-wrap button.dm-primary{background:#b32927;border-color:#b32927}.dm-wrap button:focus-visible,.dm-wrap select:focus-visible,.dm-wrap canvas:focus-visible{outline:3px solid #1971c2;outline-offset:2px}
+.dm-dashboard{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto;align-items:center;gap:12px;padding:14px 0;margin:12px 0;border-top:1px solid #e2e8f0;border-bottom:1px solid #e2e8f0}
+.dm-dashboard span{display:block;color:#596b7c;font-size:.76rem}.dm-dashboard strong{font-size:1.25rem;display:block;font-variant-numeric:tabular-nums}
+.dm-dashboard p{grid-column:1/-1;margin:0}.dm-dashboard p:empty{display:none}.dm-saved{padding:12px 0;border-top:1px solid #d3dfea}.dm-saved-row{display:flex;gap:10px;margin-top:8px}.dm-saved-row button:first-child{flex:1;text-align:left;overflow-wrap:anywhere}
+#start-panel{max-width:800px}#start-panel>label select,.dm-assessment-settings select{display:block;width:100%;margin-top:4px}#start-info{padding:12px;background:#f0f4f8;border-left:3px solid #466680;border-radius:4px}
+.dm-map{border-radius:8px;box-shadow:inset 0 0 0 1px #14263d0b}.dm-map canvas{height:clamp(350px,58vh,620px)}.dm-session-header h3{font-size:clamp(1.15rem,2.4vw,1.45rem)}.dm-progress-track>div{background:#b32927}
+#tap-panel{background:#f8fafc;border:1px solid #d4dee8;border-radius:8px;padding:12px}#tap-panel p{margin-top:0}#tap-panel .dm-actions button{flex:1 1 auto}#feedback{font-weight:650}body.dm-playing .dm-dashboard{display:none}
+@media(max-width:600px){.dm-wrap{width:calc(100% - 20px)}.dm-mast{padding:17px}.dm-brand-mark{display:none}.dm-work{padding:12px}.dm-dashboard{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.dm-dashboard strong{font-size:1.05rem}.dm-dashboard button{grid-column:1/-1}.dm-modes button{flex:1 1 42%;font-size:.92rem}.dm-map canvas{height:340px}.dm-assessment-settings{gap:0 8px}#tap-panel{padding:9px}#tap-panel button{font-size:.86rem}}
+@media print{.dm-dashboard{display:none}}

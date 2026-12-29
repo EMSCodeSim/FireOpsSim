@@ -194,7 +194,7 @@ assert.equal(recallAnswer('State Highway 86',{key:'correct',label:'State Hwy 83'
 const packageData=districtPackage(FRANKTOWN,tigerRoadData(snapshot.layers,snapshot.sourceDate),responseDistrict.profile,config);
 const verified=validatePackage(JSON.parse(JSON.stringify(packageData)));
 assert.equal(verified.streetCount,44);
-assert.deepEqual(verified.settings,config);
+assert.deepEqual(verified.settings,validateSettings(config));
 assert.throws(()=>validatePackage({version:2,area:FRANKTOWN,raw:{elements:[]},profile:responseDistrict.profile}));
 assert.match(reportText({area:'Training',kind:'Test',date:'2026-12-28',percent:100,correct:1,total:1,answered:1,seconds:2,passing:80,items:[{target:'A',correct:true,answer:'A'}]}),/Passing target: 80%/);
 const {validateStreetSequence}=await import('../js/district-mapping-response.js');
@@ -205,3 +205,15 @@ for(const q of demoQuestions){
 }
 assert.ok(boundsFor({...FRANKTOWN,km:25}).north>bounds.north);
 console.log('Assessment settings, typed recall, self-contained district packages, reports, and connected route grading passed');
+
+const {nearestStreetAt,distanceMeters,DISPATCH_TOLERANCE}=await import('../js/district-mapping-training.js');
+assert.equal(validateSettings({exercise:'find',seconds:15}).seconds,15);
+assert.equal(validateSettings({exercise:'unknown',seconds:99}).exercise,'name');
+assert.ok(trainingQuestions(responseDistrict,{exercise:'find',count:25}).every(q=>q.target.kind==='street'&&!q.choices.length));
+const dispatchItems=trainingQuestions(responseDistrict,{exercise:'dispatch',count:25});
+assert.ok(dispatchItems.length>0&&dispatchItems.every(q=>q.target.kind==='dispatch'&&q.target.point&&!q.choices.length));
+assert.equal(nearestStreetAt([{key:'one',label:'One',segments:[[{lat:0,lon:0},{lat:0,lon:100}]]}],p=>({x:p.lon,y:p.lat}),{x:50,y:4}).key,'one');
+assert.equal(nearestStreetAt([],p=>p,{x:1,y:1}),null);
+assert.ok(distanceMeters({lat:39,lon:-105},{lat:39.0005,lon:-105})<DISPATCH_TOLERANCE);
+assert.ok(distanceMeters({lat:39,lon:-105},{lat:39.002,lon:-105})>DISPATCH_TOLERANCE);
+console.log('Map tap exercises, dispatch generation, hit detection and distance tolerance passed');
