@@ -3,16 +3,36 @@ import {imageryPoint,imageryUrls} from './district-mapping-imagery.js';
 import {loadRoadData,loadSurroundingRoadData} from './district-mapping-sources.js';
 import {TYPES,inside,validateBoundary,roadsWithin,streetsFor,validateProfile,districtQuestions,profileKey} from './district-mapping-builder.js';
 import {STATE_OPTIONS,requestLocation} from './district-mapping-location.js';
-import {responseNetwork,responseScenarios} from './district-mapping-response.js';
+import {responseNetwork,responseScenarios,validateStreetSequence} from './district-mapping-response.js';
 import {deviceLocation} from './district-mapping-gps.js';
+import {DEFAULT_SETTINGS,validateSettings,trainingQuestions,recallAnswer,districtPackage,validatePackage,reportText,MAX_PACKAGE} from './district-mapping-training.js';
 import {embedKey} from './district-mapping-imagery-config.js';
 const $=id=>document.getElementById(id), show=(id,value)=>{$(id).hidden=!value;};
 show('roadmap-training-return',new URLSearchParams(location.search).get('source')==='roadmap');
 const CACHE='fos-district-map-v1', MAX_SIZE=4_000_000;
 let district=null, mode='learn', phase='idle', questions=[], answers=[], index=0, deadline=0, timerId, selected=null, busy=false;
 let view={x:0,y:0,zoom:1}, pointer=null, imageryMode='road', edit=null, selectedMark=null, locationBusy=false,gpsPending=false;
-let responseNet=null,responseItems=[],responseIndex=0,responseAnswers=[],responseStarted=0,responseRevealed=false;
-const PROFILES='fos-district-profiles-v2';
+let responseNet=null,responseItems=[],responseIndex=0,responseAnswers=[],responseStarted=0,responseRevealed=false,routeSequence=[],responseMethod='sequence',traineeRoute=null;
+const PROFILES='fos-district-profiles-v2', SETTINGS='fos-district-exam-settings-v1';
+let settings={...DEFAULT_SETTINGS},sessionSettings={...DEFAULT_SETTINGS},sessionStarted=0,revealLocation=false,typedAnswers=[],missed=[],lastReport=null;
+function currentSettings(){return validateSettings({category:$('question-type').value,difficulty:$('difficulty').value,count:$('question-count').value,minutes:$('test-minutes').value,passing:$('passing-score').value,landmarks:$('show-landmarks').checked});}
+function applySettings(s){settings=validateSettings(s);$('question-type').value=settings.category;$('difficulty').value=settings.difficulty;$('question-count').value=settings.count;$('test-minutes').value=settings.minutes??'';$('passing-score').value=settings.passing;$('show-landmarks').checked=settings.landmarks;}
+function readSettings(area){try{return validateSettings(JSON.parse(localStorage.getItem(SETTINGS)||'{}')[profileKey(area)]);}catch{return {...DEFAULT_SETTINGS};}}
+function saveSettings(){settings=currentSettings();try{const all=JSON.parse(localStorage.getItem(SETTINGS)||'{}');const key=profileKey(district.area);delete all[key];all[key]=settings;for(const id of Object.keys(all).slice(0,-20))delete all[id];localStorage.setItem(SETTINGS,JSON.stringify(all));}catch{}}
+function saveFile(filename,text,type='text/plain'){const blob=new Blob([text],{type}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+function rememberReport(report){lastReport=report;try{const list=JSON.parse(localStorage.getItem('fos-district-result-history-v1')||'[]');localStorage.setItem('fos-district-result-history-v1',JSON.stringify([report,...list].slice(0,20)));}catch{}}
+async function copyReport(statusId){if(!lastReport)return;try{await navigator.clipboard.writeText(reportText(lastReport));$(statusId).textContent='Copied. Paste this training evidence into your Roadmap record for instructor review.';}catch{$(statusId).textContent='Clipboard unavailable. Use Download results instead.';}}
+function downloadReport(){if(lastReport)saveFile('fireops-district-results.txt',reportText(lastReport));}
+function renderHistory(){
+  const list=$('history-list');list.replaceChildren();let records=[];
+  try{records=JSON.parse(localStorage.getItem('fos-district-result-history-v1')||'[]');if(!Array.isArray(records))records=[];}catch{}
+  for(const record of records){if(!record||!Array.isArray(record.items))continue;const row=document.createElement('div');row.className='dm-review';const heading=document.createElement('strong'),details=document.createElement('small');heading.textContent=record.kind+' • '+record.percent+'%';details.textContent=record.area+' · '+new Date(record.date).toLocaleDateString();const download=button('Download',()=>saveFile('fireops-district-results.txt',reportText(record)));row.append(heading,details,download);list.append(row);}
+  if(!list.children.length)list.textContent='No completed sessions saved on this device.';
+  $('clear-history').disabled=!list.children.length;
+}
+$('clear-history').onclick=()=>{if(confirm('Clear training result history on this device?')){try{localStorage.removeItem('fos-district-result-history-v1');}catch{}renderHistory();}};
+for(const id of ['download-results','download-response'])$(id).onclick=downloadReport;
+$('copy-results').onclick=()=>copyReport('result-status');$('copy-response').onclick=()=>copyReport('response-result-status');
 const canvas=$('map'), ctx=canvas.getContext('2d');
 function status(message,error=false){$('status').textContent=message;$('status').dataset.error=String(error);}
 function formArea(){
@@ -62,7 +82,7 @@ function configureImagery(next='road'){
 $('road-view').onclick=()=>configureImagery('road');
 $('satellite-view').onclick=()=>configureImagery('satellite');
 $('street-view').onclick=()=>configureImagery('street');
-function setBusy(value){busy=value;for(const id of ['load','preset','clear','import','export-query','use-gps']) $(id).disabled=value||(id==='use-gps'&&locationBusy);}
+function setBusy(value){busy=value;for(const id of ['load','preset','quick-demo','clear','import','export-query','use-gps','import-package']) $(id).disabled=value||(id==='use-gps'&&locationBusy);}
 function savedProfiles(){try{return JSON.parse(localStorage.getItem(PROFILES)||'{}')||{};}catch{return {};}}
 function loadProfile(area,bounds){try{return validateProfile(savedProfiles()[profileKey(area)],bounds);}catch{return {polygon:[],landmarks:[]};}}
 function persistProfile(){
@@ -77,9 +97,9 @@ function hasQuestions(){return district&&districtQuestions(district,'mixed',1).l
 function refreshAvailability(){for(const id of ['practice','test'])$(id).disabled=!!edit||!hasQuestions();}
 function setDistrict(area,raw,loadedAt=new Date().toISOString(),save=true){
   const bounds=boundsFor(area), data=normalize(raw,bounds);
-  edit=null;selectedMark=null;district={area,bounds,...data,allRoads:data.roads,source:raw.source||'osm',contextRoads:null,contextStatus:'idle',profile:loadProfile(area,bounds),loadedAt};
+  edit=null;selectedMark=null;district={area,bounds,raw,...data,allRoads:data.roads,source:raw.source||'osm',contextRoads:null,contextStatus:'idle',profile:loadProfile(area,bounds),loadedAt};
   if(save){try{const serialized=JSON.stringify({area,raw,loadedAt});if(serialized.length>MAX_SIZE)throw Error();localStorage.setItem(CACHE,serialized);}catch{try{localStorage.removeItem(CACHE);}catch{} status('Map loaded, but could not be saved on this device.');}}
-  fill(area); $('district').textContent=area.name;
+  fill(area);applySettings(readSettings(area)); $('district').textContent=area.name;
   const census=raw.source==='tiger';
   district.sourceNote=(census?'U.S. Census TIGERweb'+(raw.sourceDate?' ('+raw.sourceDate+')':''):'OpenStreetMap')+' · loaded '+new Date(loadedAt).toLocaleDateString();
   $('map-attribution').textContent=census?'Source: U.S. Census Bureau · TIGERweb':'© OpenStreetMap contributors · ODbL';
@@ -99,6 +119,7 @@ async function load(){
 }
 $('area-form').addEventListener('submit',e=>{e.preventDefault();load();});
 $('preset').onclick=()=>{fill(FRANKTOWN);status('Franktown preset selected. Load district streets to apply it.');};
+$('quick-demo').onclick=()=>{if(busy||locationBusy||edit||phase==='playing')return;fill(FRANKTOWN);load();};
 $('clear').onclick=()=>{
   if(phase==='playing'||edit)return;
   try{localStorage.removeItem(CACHE);}catch{}
@@ -116,7 +137,7 @@ function streetQuestion(){return phase==='playing'&&(mode==='practice'||mode==='
 function canExploreMap(){return mode==='learn'||mode==='response'||streetQuestion();}
 function updateContextNote(){
   if(!streetQuestion())return;
-  $('context-note').textContent=district.contextStatus==='ready'?'Wider surroundings loaded · outside roads are visual clues only.':district.contextStatus==='failed'?'Wider roads unavailable. You can still explore all roads from the loaded map.':'Loading surrounding road context… you can pan and zoom now.';
+  $('context-note').textContent=district.contextStatus==='ready'?'Wider surroundings loaded · context only.':district.contextStatus==='failed'?'Wider roads unavailable. You can still explore all roads from the loaded map.':'Loading surrounding road context… you can pan and zoom now.';
 }
 async function ensureContext(){
   const loaded=district;
@@ -129,13 +150,13 @@ async function ensureContext(){
 function resetView(){view={x:0,y:0,zoom:1};draw();}
 function project(p){const b=district.bounds;return {x:(p.lon-b.west)/(b.east-b.west),y:(b.north-p.lat)/(b.north-b.south)};}
 function transform(p,w,h){const size=Math.min(w,h)*.91*view.zoom,q=project(p);return {x:w/2+(q.x-.5)*size+view.x,y:h/2+(q.y-.5)*size+view.y};}
-function focusStreet(key){
+function focusStreet(key,close=false){
   const segs=district.roads.filter(r=>r.key===key).flatMap(r=>r.segments);
   if(!segs.length)return resetView();
   let minX=1,minY=1,maxX=0,maxY=0;
   for(const seg of segs)for(const p of seg){const q=project(p);minX=Math.min(minX,q.x);minY=Math.min(minY,q.y);maxX=Math.max(maxX,q.x);maxY=Math.max(maxY,q.y);}
   const size=Math.min(canvas.clientWidth,canvas.clientHeight)*.91;
-  const zoom=streetQuestion()?Math.max(.5,Math.min(.85,.7/Math.max(maxX-minX,maxY-minY,.14))):Math.min(3,Math.max(1,.65/Math.max(maxX-minX,maxY-minY,.14)));
+  const zoom=streetQuestion()&&!close?Math.max(.5,Math.min(.85,.7/Math.max(maxX-minX,maxY-minY,.14))):Math.min(close?12:3,Math.max(1,.65/Math.max(maxX-minX,maxY-minY,.015)));
   view={zoom,x:(.5-(minX+maxX)/2)*size*zoom,y:(.5-(minY+maxY)/2)*size*zoom};draw();
 }
 function focusPoint(p){
@@ -152,6 +173,9 @@ function draw(){
   if(!district||!canvas.clientWidth)return;
   const w=canvas.clientWidth,h=canvas.clientHeight,dpr=Math.min(devicePixelRatio||1,2);
   if(canvas.width!==Math.round(w*dpr)||canvas.height!==Math.round(h*dpr)){canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);}
+  const metersPerPixel=district.area.km*1000/(Math.min(w,h)*.91*view.zoom),desired=metersPerPixel*75;
+  const power=10**Math.floor(Math.log10(desired)),ratio=desired/power,meters=power*(ratio>=5?5:ratio>=2?2:1);
+  $('map-scale').style.width=Math.round(meters/metersPerPixel)+'px';$('scale-label').textContent=meters>=1000?(meters/1000)+' km':meters+' m';
   ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle='#e8ede7';ctx.fillRect(0,0,w,h);
   const b=district.bounds,tl=transform({lat:b.north,lon:b.west},w,h),br=transform({lat:b.south,lon:b.east},w,h);
   ctx.fillStyle='#f5f5ec';ctx.fillRect(tl.x,tl.y,br.x-tl.x,br.y-tl.y);ctx.strokeStyle='#98aca0';ctx.lineWidth=1;ctx.strokeRect(tl.x,tl.y,br.x-tl.x,br.y-tl.y);
@@ -173,8 +197,17 @@ function draw(){
     ctx.strokeStyle='#1559c5';ctx.lineWidth=2;ctx.setLineDash([6,4]);ctx.stroke();ctx.setLineDash([]);
     if(edit?.kind==='boundary')for(const p of poly){const q=transform(p,w,h);ctx.beginPath();ctx.arc(q.x,q.y,5,0,2*Math.PI);ctx.fillStyle='#1559c5';ctx.fill();}
   }
-  if(target){for(const road of district.roads.filter(r=>r.key===target)){path(road);ctx.strokeStyle='#fff';ctx.lineWidth=8;ctx.stroke();ctx.strokeStyle='#1559c5';ctx.lineWidth=5.5;ctx.stroke();}}
-  if(mode==='learn'||mode==='response'){
+  if(target){
+    const chosen=district.roads.filter(r=>r.key===target);
+    for(const road of chosen){path(road);ctx.strokeStyle='#fff';ctx.lineWidth=11;ctx.stroke();ctx.strokeStyle='#1559c5';ctx.lineWidth=6;ctx.stroke();}
+    if(streetQuestion()){
+      const points=chosen.flatMap(r=>r.segments.flat()).map(p=>transform(p,w,h));
+      if(points.length){let left=Infinity,right=-Infinity,top=Infinity,bottom=-Infinity;for(const p of points){left=Math.min(left,p.x);right=Math.max(right,p.x);top=Math.min(top,p.y);bottom=Math.max(bottom,p.y);}
+        if(Math.max(right-left,bottom-top)<28){ctx.beginPath();ctx.arc((left+right)/2,(top+bottom)/2,18,0,Math.PI*2);ctx.strokeStyle='#fff';ctx.lineWidth=5;ctx.stroke();ctx.strokeStyle='#1559c5';ctx.lineWidth=2.5;ctx.stroke();}
+      }
+    }
+  }
+  if(mode==='learn'||mode==='response'||(mode==='practice'&&revealLocation&&streetQuestion())){
     const occupied=[];ctx.font='600 12px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';
     const entries=[...labels].sort(([a,av],[z,zv])=>a===target?-1:z===target?1:zv.len-av.len);
     for(const [key,l] of entries){const width=ctx.measureText(l.label).width+10, rect={x:l.x-width/2,y:l.y-9,w:width,h:19};
@@ -188,6 +221,10 @@ function draw(){
   }
   if(mode==='response'&&responseItems[responseIndex]){
     const scenario=responseItems[responseIndex];
+    if(responseRevealed&&traineeRoute){
+      ctx.beginPath();traineeRoute.points.forEach((p,i)=>{const v=transform(p,w,h);i?ctx.lineTo(v.x,v.y):ctx.moveTo(v.x,v.y);});
+      ctx.strokeStyle='#15803d';ctx.lineWidth=8;ctx.stroke();
+    }
     if(responseRevealed){
       ctx.beginPath();scenario.target.route.points.forEach((p,i)=>{const v=transform(p,w,h);i?ctx.lineTo(v.x,v.y):ctx.moveTo(v.x,v.y);});
       ctx.strokeStyle='#fff';ctx.lineWidth=8;ctx.stroke();ctx.strokeStyle='#1559c5';ctx.lineWidth=5;ctx.stroke();
@@ -197,7 +234,7 @@ function draw(){
     for(const mark of district.profile.landmarks)if(inside(mark,district.profile.polygon)||mark.id===selectedMark)marker(mark,mark.id===selectedMark?mark.name:'',mark.id===selectedMark);
     if(edit?.kind==='landmark'&&edit.point)marker(edit.point,'New location',true);
   }else if(streetQuestion()){
-    for(const mark of district.profile.landmarks){
+    for(const mark of sessionSettings.landmarks?district.profile.landmarks:[]){
       if(mark.type==='Dispatch address'||mark.name.toLocaleLowerCase().includes(target))continue;
       const p=transform(mark,w,h);if(p.x<12||p.x>w-12||p.y<35||p.y>h-12)continue;
       marker(mark,mark.name,false);
@@ -205,6 +242,7 @@ function draw(){
   }else if(current?.point)marker(current.point,mode==='practice'&&answers[index]!==undefined?current.label:'',true);
 }
 function zoom(factor){if(!canExploreMap())return;const old=view.zoom;view.zoom=Math.min(12,Math.max(streetQuestion()?0.4:1,old*factor));view.x*=view.zoom/old;view.y*=view.zoom/old;draw();}
+$('focus-target').onclick=()=>{if(streetQuestion())focusStreet(questions[index].target.key,true);else if(phase==='playing'&&questions[index]?.target.point)focusPoint(questions[index].target.point);};
 $('zoom-in').onclick=()=>zoom(1.5);$('zoom-out').onclick=()=>zoom(1/1.5);$('reset-map').onclick=()=>{if(streetQuestion()){focusStreet(questions[index].target.key);return;}selected=null;selectedMark=null;resetView();configureImagery('road');};
 canvas.addEventListener('keydown',e=>{if(!canExploreMap())return;const moves={ArrowLeft:[30,0],ArrowRight:[-30,0],ArrowUp:[0,30],ArrowDown:[0,-30]};if(moves[e.key]){e.preventDefault();view.x+=moves[e.key][0];view.y+=moves[e.key][1];draw();}});
 canvas.addEventListener('pointerdown',e=>{if(!canExploreMap())return;pointer={x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY,moved:false};canvas.setPointerCapture(e.pointerId);});
@@ -216,50 +254,61 @@ function button(label,action){const el=document.createElement('button');el.type=
 function renderStreetList(){const value=$('search').value.trim().toLowerCase(),list=$('street-list');list.replaceChildren();const matches=district.streets.filter(s=>s.label.toLowerCase().includes(value));for(const street of matches)list.append(button(street.label,()=>{selected=street.key;selectedMark=null;configureImagery(imageryMode);}));if(!matches.length)list.textContent='No matching street names.';}
 $('search').oninput=renderStreetList;
 function lockSession(locked){
+  document.body.classList.toggle('dm-playing',locked);
   for(const id of ['learn','practice','test','response'])$(id).disabled=locked||(['practice','test'].includes(id)&&!hasQuestions());
   $('setup').open=false;$('setup').style.display=locked?'none':'';
 }
 function selectMode(next){
   if(!district||phase==='playing'||edit||gpsPending)return;
-  clearInterval(timerId);mode=next;phase='idle';selected=null;selectedMark=null;answers=[];questions=[];index=0;
+  clearInterval(timerId);mode=next;phase='idle';revealLocation=false;selected=null;selectedMark=null;answers=[];questions=[];index=0;
   for(const id of ['learn','practice','test','response'])$(id).setAttribute('aria-pressed',String(id===mode));
   responseItems=[];responseAnswers=[];responseIndex=0;responseRevealed=false;deadline=0;
   canvas.style.touchAction=mode==='learn'||mode==='response'?'none':'pan-y';canvas.tabIndex=mode==='learn'||mode==='response'?0:-1;
   show('response-setup',mode==='response');show('response-dispatch',false);show('response-quiz',false);show('response-results',false);
-  show('context-note',false);show('results',false);show('start-panel',mode==='practice'||mode==='test');show('activity',mode==='learn');show('learn-panel',mode==='learn');show('builder',mode==='learn');show('quiz',false);show('map-tools',mode==='learn');
+  show('context-note',false);show('quiz-header',false);show('focus-target',false);show('results',false);show('start-panel',mode==='practice'||mode==='test');show('activity',mode==='learn');show('learn-panel',mode==='learn');show('builder',mode==='learn');show('quiz',false);show('map-tools',mode==='learn');
   configureImagery('road');
-  if(mode==='learn'){$('map-instructions').textContent='Street names are visible. Drag to pan, zoom or select a street below.';$('search').value='';renderStreetList();renderLandmarks();resetView();}
+  if(mode==='learn'){$('map-instructions').textContent='Street names are visible. Drag to pan, zoom or select a street below.';$('search').value='';renderStreetList();renderLandmarks();renderHistory();resetView();}
   else if(mode==='response'){prepareResponse();}
   else{renderQuestionType();}
 }
 for(const id of ['learn','practice','test','response'])$(id).onclick=()=>selectMode(id);
+function beginQuestions(items,config){
+  if(!items.length)return;
+  sessionSettings=validateSettings(config);questions=items;answers=[];typedAnswers=[];index=0;phase='playing';sessionStarted=Date.now();deadline=mode==='test'?sessionStarted+(sessionSettings.minutes||questions.length)*60000:0;
+  lockSession(true);show('start-panel',false);show('activity',true);show('learn-panel',false);show('builder',false);show('map-tools',false);show('quiz',true);show('quiz-header',true);show('timer',mode==='test');
+  renderQuestion();if(deadline){tick();timerId=setInterval(tick,250);}
+}
 $('start').onclick=()=>{
   if(!district||phase!=='idle'||mode==='learn'||busy)return;
-  questions=districtQuestions(district,$('question-type').value);if(!questions.length)return;
-  answers=[];index=0;phase='playing';deadline=mode==='test'?Date.now()+questions.length*60000:0;
-  lockSession(true);show('start-panel',false);show('activity',true);show('learn-panel',false);show('builder',false);show('map-tools',false);show('quiz',true);show('timer',mode==='test');
-  $('map-instructions').textContent='Street names are hidden. Identify the road highlighted in blue.';
-  renderQuestion();if(deadline){tick();timerId=setInterval(tick,250);}
+  saveSettings();beginQuestions(trainingQuestions(district,settings),settings);
 };
+$('practice-missed').onclick=()=>{
+  if(phase!=='results'||!missed.length)return;
+  const previous=[...missed],config={...sessionSettings};selectMode('practice');beginQuestions(previous,config);
+};
+$('show-location').onclick=()=>{if(mode!=='practice'||phase!=='playing'||answers[index]===undefined||answers[index]===questions[index].target.key)return;revealLocation=!revealLocation;$('show-location').textContent=revealLocation?'Hide street names':'Show location and street names';draw();};
+$('typed-answer').onsubmit=e=>{e.preventDefault();if(phase!=='playing'||answers[index]!==undefined)return;const value=$('street-answer').value.trim();if(!value)return;typedAnswers[index]=value;choose(recallAnswer(value,questions[index].target));};
 function renderQuestion(){
-  const question=questions[index];$('progress').textContent='Question '+(index+1)+' of '+questions.length;
+  const question=questions[index];revealLocation=false;$('progress').textContent='Question '+(index+1)+' of '+questions.length;$('progress-fill').style.width=(index/questions.length*100)+'%';
+  show('show-location',false);$('show-location').textContent='Show location and street names';
+  const typed=sessionSettings.difficulty==='expert'&&question.target.kind==='street';show('typed-answer',typed);show('answers',!typed);$('street-answer').value='';$('street-answer').disabled=false;$('typed-answer').querySelector('button').disabled=false;
   $('answers').replaceChildren();$('feedback').textContent='';$('next').disabled=true;$('next').textContent=index===questions.length-1?'Finish session':'Next question';
-  for(const choice of question.choices){const el=button(choice.label,()=>choose(choice.key));el.dataset.key=choice.key;$('answers').append(el);}
+  for(const choice of typed?[]:question.choices){const el=button(choice.label,()=>choose(choice.key));el.dataset.key=choice.key;$('answers').append(el);}
   $('question-prompt').textContent=question.target.kind==='intersection'?'Which pair of roads meets at the blue marker?':question.target.kind==='landmark'?'Identify the station or landmark at the blue marker.':'Identify the blue highlighted street.';
-  $('map-instructions').textContent=question.target.kind==='street'?'Identify the blue street. Street names are hidden; use road shapes, connections and saved landmarks. Pan or zoom for context.':'Location labels are hidden. Identify the blue marker.';
-  show('map-tools',streetQuestion());show('context-note',streetQuestion());
+  $('map-instructions').textContent=question.target.kind==='street'?'Street names are hidden. Use road shapes, connections and saved landmarks.':'Location labels are hidden. Identify the blue marker.';
+  show('map-tools',streetQuestion());show('focus-target',streetQuestion());show('context-note',streetQuestion());
   canvas.style.touchAction=streetQuestion()?'none':'pan-y';canvas.tabIndex=streetQuestion()?0:-1;
   if(streetQuestion())ensureContext();
-  if(question.target.point)focusPoint(question.target.point);else focusStreet(question.target.key);
+  if(question.target.point)focusPoint(question.target.point);else focusStreet(question.target.key);window.scrollTo(0,0);requestAnimationFrame(()=>window.scrollTo(0,0));
 }
 function choose(key){
   if(phase!=='playing'||answers[index]!==undefined)return;
   if(deadline&&Date.now()>=deadline){end(true);return;}
-  answers[index]=key;$('next').disabled=false;
+  answers[index]=key;$('next').disabled=false;$('street-answer').disabled=true;$('typed-answer').querySelector('button').disabled=true;
   const right=questions[index].target.key;
   for(const el of $('answers').children){el.disabled=true;el.dataset.picked=String(el.dataset.key===key);if(mode==='practice'){el.dataset.correct=String(el.dataset.key===right);el.dataset.wrong=String(el.dataset.key===key&&key!==right);}}
   $('feedback').textContent=mode==='practice'?(key===right?'Correct! ':'Not quite. ')+(questions[index].target.kind==='street'?'The highlighted street is ':'The correct answer is ')+questions[index].target.label+'.':'Answer recorded.';
-  if(mode==='practice')draw();
+  if(mode==='practice'){show('show-location',streetQuestion()&&key!==right);draw();}
 }
 $('next').onclick=()=>{if(phase!=='playing'||answers[index]===undefined)return;if(deadline&&Date.now()>=deadline){end(true);return;}if(index+1===questions.length)end();else{index++;renderQuestion();}};
 $('finish').onclick=()=>{if(confirm('End this session? Unanswered questions will count as incorrect.'))end();};
@@ -267,9 +316,12 @@ function tick(){if(phase!=='playing'||!deadline)return;const remaining=Math.max(
 document.addEventListener('visibilitychange',tick);
 function end(expired=false){
   if(phase!=='playing')return;
-  phase='results';clearInterval(timerId);lockSession(false);show('activity',false);show('results',true);
-  const result=score(questions,answers);$('score').textContent=result.percent+'%';$('score-detail').textContent=(expired?'Time expired. ':'')+result.correct+' of '+result.total+' correct · '+result.answered+' answered.';
-  $('review').replaceChildren();questions.forEach((q,i)=>{const item=document.createElement('div');item.className='dm-review';const title=document.createElement('strong'),detail=document.createElement('small');title.textContent=(answers[i]===q.target.key?'✓ ':'✗ ')+q.target.label;detail.textContent='Your answer: '+(q.choices.find(c=>c.key===answers[i])?.label||'Not answered');item.append(title,detail);$('review').append(item);});$('results').focus();
+  phase='results';clearInterval(timerId);lockSession(false);show('activity',false);show('quiz-header',false);show('results',true);
+  const result=score(questions,answers);$('score').textContent=result.percent+'%';$('score-detail').textContent=(expired?'Time expired. ':'')+result.correct+' of '+result.total+' correct · '+result.answered+' answered.'+(mode==='test'?' · '+(result.correct*100>=sessionSettings.passing*result.total?'Passing target met':'Passing target not met')+' ('+sessionSettings.passing+'%)':'');
+  missed=questions.filter((q,i)=>answers[i]!==q.target.key);show('practice-missed',missed.length>0);$('result-status').textContent='';
+  const items=questions.map((q,i)=>({category:q.target.kind,correct:answers[i]===q.target.key,target:q.target.label,answer:typedAnswers[i]||q.choices.find(c=>c.key===answers[i])?.label||'Not answered'}));
+  rememberReport({area:district.area.name,kind:mode==='test'?'Timed Test':'Practice',category:sessionSettings.category,difficulty:sessionSettings.difficulty,date:new Date().toISOString(),...result,seconds:Math.floor((Date.now()-sessionStarted)/1000),...(mode==='test'?{passing:sessionSettings.passing}:{}),items});
+  $('review').replaceChildren();questions.forEach((q,i)=>{const item=document.createElement('div');item.className='dm-review';const title=document.createElement('strong'),detail=document.createElement('small');title.textContent=(answers[i]===q.target.key?'✓ ':'✗ ')+q.target.label;detail.textContent='Your answer: '+(typedAnswers[i]||q.choices.find(c=>c.key===answers[i])?.label||'Not answered');item.append(title,detail);$('review').append(item);});$('results').focus();
 }
 $('retry').onclick=()=>selectMode(mode);$('return-learn').onclick=()=>selectMode('learn');
 // Explicitly submitted location search; data stays on this device unless a query is submitted.
@@ -294,8 +346,9 @@ async function findLocation(address){
 // permission response cannot overwrite another location or interrupt a drill.
 $('use-gps').onclick=async()=>{
   if(locationBusy||busy||edit||phase==='playing')return;
+  const policy=document.permissionsPolicy||document.featurePolicy;if(policy?.allowsFeature&&!policy.allowsFeature('geolocation')){$('gps-status').textContent='This page is not permitted to request device location. Use the city or station search, or open FireOpsSim directly.';return;}
   const km=$('km').valueAsNumber;
-  if(!Number.isFinite(km)||km<1||km>10){$('gps-status').textContent='Choose a map width from 1 to 10 km first.';return;}
+  if(!Number.isFinite(km)||km<1||km>25){$('gps-status').textContent='Choose a map width from 1 to 25 km first.';return;}
   const controls=[...$('setup').querySelectorAll('button,input,select'),...['learn','practice','test','response','start','response-start','draw-boundary','add-landmark','reset-boundary','import-profile'].map($)];
   const previous=controls.map(el=>el.disabled);
   locationBusy=true;gpsPending=true;controls.forEach(el=>el.disabled=true);
@@ -385,34 +438,41 @@ $('save-edit').onclick=()=>{
 };
 $('export-profile').onclick=()=>{
   if(!district||edit)return;
-  const blob=new Blob([JSON.stringify({version:1,area:district.area,profile:district.profile},null,2)],{type:'application/json'});
-  const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='fireops-district-setup.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  try{saveSettings();saveFile('fireops-district-setup.json',JSON.stringify(districtPackage(district.area,district.raw,district.profile,settings)), 'application/json');builderStatus('District package exported with its road snapshot and settings.');}catch(error){builderStatus(error.message,true);}
 };
-$('import-profile').onchange=async e=>{
-  const file=e.target.files[0];if(!file||!district||edit||mode!=='learn')return;
-  const originalDistrict=district;
+async function importDistrict(e,fromSetup=false){
+  const file=e.target.files[0];if(!file||edit||phase==='playing'||busy)return;
   try{
-    if(file.size>100000)throw Error('District setup must be smaller than 100 KB.');
+    if(file.size>MAX_PACKAGE)throw Error('District package must be smaller than 4 MB.');
     const value=JSON.parse(await file.text());
-    if(originalDistrict!==district||edit||mode!=='learn')throw Error('Return to the matching training area in Learn mode.');
-    if(!value?.profile||!Array.isArray(value.profile.polygon)||!Array.isArray(value.profile.landmarks))throw Error('Invalid district setup file.');
-    if(value.version!==1||!value.area||profileKey(value.area)!==profileKey(district.area))throw Error('Load the matching training area before importing this setup.');
-    const next=validateProfile(value.profile,district.bounds);
-    if(next.polygon.length&&!roadsWithin(district.allRoads,next.polygon).length)throw Error('Imported boundary contains no loaded roads.');
-    if(!confirm('Replace the boundary and landmarks for this training area?'))return;
-    district.profile=next;selected=null;selectedMark=null;saveProfile('District setup imported.');resetView();
-  }catch(error){builderStatus(error.message,true);}finally{e.target.value='';}
-};
+    if(value.version===2){
+      const next=validatePackage(value);
+      if(!confirm('Load this district, replacing the active map and its setup on this device?'))return;
+      setDistrict(next.area,next.raw,new Date().toISOString(),true);district.profile=next.profile;applySettings(next.settings);saveSettings();saveProfile('District setup imported with its original road snapshot.');resetView();
+    }else{
+      if(fromSetup||!district||mode!=='learn'||!value?.profile||!Array.isArray(value.profile.polygon)||!Array.isArray(value.profile.landmarks))throw Error('Invalid district setup. Version 1 files require the matching map in Learn mode.');
+      if(value.version!==1||!value.area||profileKey(value.area)!==profileKey(district.area))throw Error('Load the matching training area before importing this setup.');
+      const next=validateProfile(value.profile,district.bounds);
+      if(next.polygon.length&&!roadsWithin(district.allRoads,next.polygon).length)throw Error('Imported boundary contains no loaded roads.');
+      if(!confirm('Replace the boundary and landmarks for this training area?'))return;
+      district.profile=next;selected=null;selectedMark=null;saveProfile('District setup imported.');resetView();
+    }
+  }catch(error){if(fromSetup)status(error.message,true);else builderStatus(error.message,true);}
+  finally{e.target.value='';}
+}
+$('import-profile').onchange=e=>importDistrict(e);$('import-package').onchange=e=>importDistrict(e,true);
 function renderQuestionType(){
-  const select=$('question-type');
-  for(const o of select.options)o.disabled=districtQuestions(district,o.value,1).length===0;
+  const select=$('question-type'),config=currentSettings();
+  if(config.difficulty==='expert')select.value='street';
+  for(const o of select.options)o.disabled=(config.difficulty==='expert'&&o.value!=='street')||districtQuestions(district,o.value,1).length===0;
   if(select.selectedOptions[0]?.disabled)select.value=[...select.options].find(o=>!o.disabled)?.value||'street';
-  const n=districtQuestions(district,select.value).length;
+  const actual=currentSettings(),n=trainingQuestions(district,actual).length;
   $('start').disabled=!n;
   $('start-title').textContent=mode==='practice'?'District knowledge practice':'Timed district knowledge test';
-  $('start-info').textContent=n?(mode==='practice'?n+' randomized questions. Get feedback immediately after each answer.':n+' randomized questions · '+n+' minute'+(n===1?'':'s')+' total. Street names are hidden on the map; answers and feedback remain hidden until completion.'):'Add more verified locations or load a larger training area. Each question type needs at least four distinct answers.';
+  show('time-setting',mode==='test');show('passing-setting',mode==='test');
+  $('start-info').textContent=n?(mode==='practice'?n+' randomized questions. Get feedback immediately after each answer.':n+' randomized questions · '+(actual.minutes||n)+' minutes total · '+actual.passing+'% passing target. Street names are hidden on the map; answers and feedback remain hidden until completion.')+(n<actual.count?' Only '+n+' eligible questions are available.':''):'Not enough eligible roads or verified locations for this difficulty. Choose another difficulty or load a larger training area.';
 }
-$('question-type').onchange=renderQuestionType;
+for(const id of ['question-type','difficulty','question-count','test-minutes','passing-score','show-landmarks'])$(id).onchange=()=>{saveSettings();renderQuestionType();};
 function prepareResponse(){
   const select=$('response-station');select.replaceChildren();responseNet=null;
   try{
@@ -434,12 +494,15 @@ $('response-station').onchange=updateResponseStart;
 $('response-start').onclick=()=>{
   if(mode!=='response'||phase!=='idle'||!responseNet||busy)return;
   responseItems=responseScenarios(responseNet,$('response-station').value);if(!responseItems.length)return;
-  phase='playing';responseIndex=0;responseAnswers=[];responseStarted=Date.now();responseRevealed=false;
-  lockSession(true);show('response-setup',false);show('activity',true);show('response-dispatch',true);show('response-quiz',true);show('map-tools',true);
+  phase='playing';responseIndex=0;responseAnswers=[];responseStarted=Date.now();responseRevealed=false;responseMethod=$('response-method').value;
+  lockSession(true);show('response-setup',false);show('activity',true);show('response-dispatch',true);show('response-quiz',true);show('map-tools',true);show('quiz-header',false);
   renderResponse();
 };
 function renderResponse(){
-  const q=responseItems[responseIndex];responseRevealed=false;
+  const q=responseItems[responseIndex];responseRevealed=false;traineeRoute=null;routeSequence=[];
+  const build=responseMethod==='sequence';show('route-builder',build);show('response-answers',!build);
+  $('route-street').replaceChildren();for(const street of district.streets){const option=document.createElement('option');option.value=street.label;option.textContent=street.label;$('route-street').append(option);}
+  $('route-street').disabled=false;$('route-add').disabled=false;renderRouteSequence();
   $('response-progress').textContent='Dispatch '+(responseIndex+1)+' of '+responseItems.length;
   $('response-count').textContent=responseAnswers.filter(a=>a.correct).length+' correct';
   $('response-address').textContent=(q.target.address?'Training address: ':'Intersection: ')+q.target.name;
@@ -447,16 +510,26 @@ function renderResponse(){
   $('response-feedback').textContent='';$('response-next').disabled=true;
   $('response-next').textContent=responseIndex===responseItems.length-1?'Finish drill':'Next dispatch';
   $('response-answers').replaceChildren();
-  for(const option of q.options){const el=button(option.label,()=>answerResponse(option));el.dataset.route=option.label;$('response-answers').append(el);}
+  for(const option of build?[]:q.options){const el=button(option.label,()=>answerResponse(option));el.dataset.route=option.label;$('response-answers').append(el);}
   $('map-instructions').textContent='Start is red; dispatch location is blue. Pan or zoom to inspect street names.';
-  resetView();
+  resetView();window.scrollTo(0,0);requestAnimationFrame(()=>window.scrollTo(0,0));
 }
+function renderRouteSequence(){
+  $('route-sequence').replaceChildren();for(const name of routeSequence){const item=document.createElement('li');item.textContent=name;$('route-sequence').append(item);}
+  $('route-add').disabled=responseRevealed||routeSequence.length>=20;
+  $('route-undo').disabled=responseRevealed||!routeSequence.length;
+  $('route-submit').disabled=responseRevealed||!routeSequence.length;
+  $('route-street').disabled=responseRevealed;
+}
+$('route-add').onclick=()=>{const name=$('route-street').value;if(responseRevealed||!name||routeSequence.length>=20||name===routeSequence.at(-1))return;routeSequence.push(name);renderRouteSequence();};
+$('route-undo').onclick=()=>{if(responseRevealed)return;routeSequence.pop();renderRouteSequence();};
+$('route-submit').onclick=()=>{if(!routeSequence.length||responseRevealed||phase!=='playing')return;const q=responseItems[responseIndex];traineeRoute=validateStreetSequence(responseNet,q.station.node,q.target.node,routeSequence);answerResponse({label:routeSequence.join(' → '),connected:!!traineeRoute});};
 function answerResponse(option){
   if(mode!=='response'||phase!=='playing'||responseRevealed)return;
-  const q=responseItems[responseIndex],correct=option.label===q.correct;
-  responseAnswers.push({correct,label:option.label});responseRevealed=true;
+  const q=responseItems[responseIndex],correct=responseMethod==='sequence'?option.connected:option.label===q.correct;
+  responseAnswers.push({correct,label:option.label});responseRevealed=true;renderRouteSequence();
   for(const el of $('response-answers').children){el.disabled=true;el.dataset.picked=String(el.dataset.route===option.label);el.dataset.correct=String(el.dataset.route===q.correct);el.dataset.wrong=String(el.dataset.route===option.label&&!correct);}
-  $('response-feedback').textContent=(correct?'Correct! ':'Not quite. ')+'Mapped route: '+q.correct+' · '+(q.target.route.meters/1000).toFixed(2)+' km on the road graph. The blue line shows the reference route.';
+  $('response-feedback').textContent=(responseMethod==='sequence'?(correct?'Connected route — nice work. Your route: '+(traineeRoute.meters/1000).toFixed(2)+' km (green). ':'That sequence could not connect the station to the dispatch on this map. '):(correct?'Correct! ':'Not quite. '))+'Reference route: '+q.correct+' · '+(q.target.route.meters/1000).toFixed(2)+' km on the road graph (blue). Verify local apparatus access.';
   $('response-count').textContent=responseAnswers.filter(a=>a.correct).length+' correct';$('response-next').disabled=false;draw();
 }
 $('response-next').onclick=()=>{if(mode!=='response'||!responseRevealed||phase!=='playing')return;if(responseIndex+1===responseItems.length)finishResponse();else{responseIndex++;renderResponse();}};
@@ -469,7 +542,7 @@ function finishResponse(){
   $('response-review').replaceChildren();responseItems.forEach((q,i)=>{const row=document.createElement('div');row.className='dm-review';
     const heading=document.createElement('strong'),detail=document.createElement('small');heading.textContent=(responseAnswers[i]?.correct?'✓ ':'✗ ')+q.target.name;
     detail.textContent='Your route: '+(responseAnswers[i]?.label||'Not answered')+' | Reference: '+q.correct;row.append(heading,detail);$('response-review').append(row);});
-  $('response-results').focus();
+  $('response-result-status').textContent='';rememberReport({area:district.area.name,kind:'Virtual Response',date:new Date().toISOString(),percent:Math.round(correct/total*100),correct,total,answered:responseAnswers.length,seconds:Math.floor((Date.now()-responseStarted)/1000),items:responseItems.map((q,i)=>({target:q.target.name,correct:!!responseAnswers[i]?.correct,answer:responseAnswers[i]?.label||'Not answered'}))});$('response-results').focus();
 }
 $('response-retry').onclick=()=>selectMode('response');$('response-learn').onclick=()=>selectMode('learn');
 try{const cached=JSON.parse(localStorage.getItem(CACHE)||'null');if(cached){status('Saved map restored from this device. Load again to refresh the road data.');setDistrict(cached.area,cached.raw,cached.loadedAt,false);}}catch{try{localStorage.removeItem(CACHE);}catch{}status('Saved map could not be restored. Load a training area again.',true);}

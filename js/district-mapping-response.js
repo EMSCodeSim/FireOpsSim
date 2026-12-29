@@ -105,3 +105,27 @@ export function responseScenarios(net,stationId,random=Math.random){
   }
   return scenarios;
 }
+
+// Check the trainee's actual ordered street sequence on the public road graph.
+// This deliberately does not grade real-world apparatus access or fastest response.
+export function validateStreetSequence(network,start,end,sequence){
+  if(!Array.isArray(sequence)||!sequence.length||sequence.length>20||!network.nodes.has(start)||!network.nodes.has(end)||sequence.some((s,i)=>typeof s!=='string'||!s||s===sequence[i-1]))return null;
+  const keyFor=(node,stage)=>JSON.stringify([node,stage]);
+  const first=keyFor(start,-1),queue=[{node:start,stage:-1,key:first}],seen=new Map([[first,null]]);
+  for(let head=0;head<queue.length;head++){
+    if(queue.length>150000)return null;
+    const state=queue[head];
+    if(state.node===end&&state.stage===sequence.length-1){
+      const points=[network.nodes.get(end).point];let cur=state.key,meters=0;
+      while(seen.get(cur)){const previous=seen.get(cur);meters+=previous.meters;points.push(network.nodes.get(previous.node).point);cur=previous.key;}
+      return {points:points.reverse(),meters,label:sequence.join(' → ')};
+    }
+    for(const edge of network.nodes.get(state.node).edges){
+      const stage=state.stage>=0&&edge.road===sequence[state.stage]?state.stage:edge.road===sequence[state.stage+1]?state.stage+1:-2;
+      if(stage<0)continue;
+      const key=keyFor(edge.to,stage);if(seen.has(key))continue;
+      seen.set(key,{key:state.key,node:state.node,meters:edge.meters});queue.push({node:edge.to,stage,key});
+    }
+  }
+  return null;
+}

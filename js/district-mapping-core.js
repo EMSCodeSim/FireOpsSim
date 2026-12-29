@@ -1,8 +1,8 @@
 // Geographic training geometry and randomized assessment logic. No external dependencies.
 export const FRANKTOWN = { name: 'Franktown, Colorado — training area', lat: 39.39138, lon: -104.75275, km: 5 };
 export function boundsFor({lat, lon, km}) {
-  if (![lat, lon, km].every(Number.isFinite) || Math.abs(lat)>80 || Math.abs(lon)>179 || km<1 || km>10)
-    throw new Error('Enter a latitude from −80 to 80, longitude from −179 to 179, and a 1–10 km map width.');
+  if (![lat, lon, km].every(Number.isFinite) || Math.abs(lat)>80 || Math.abs(lon)>179 || km<1 || km>25)
+    throw new Error('Enter a latitude from −80 to 80, longitude from −179 to 179, and a 1–25 km map width.');
   const dy=km/222.4, dx=dy/Math.cos(lat*Math.PI/180);
   return { south:lat-dy, north:lat+dy, west:lon-dx, east:lon+dx };
 }

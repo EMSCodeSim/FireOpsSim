@@ -70,6 +70,7 @@ try:
             expect(page.locator("#roadmap-training-return")).to_be_hidden()
             setup_sat = parse_qs(urlparse(page.locator("#setup-satellite").get_attribute("href")).query)
             assert setup_sat["basemap"] == ["satellite"] and setup_sat["center"] == ["39.391380,-104.752750"]
+            page.locator("#advanced-area summary").click()
             page.locator("#lat").fill("39.4")
             assert parse_qs(urlparse(page.locator("#setup-street").get_attribute("href")).query)["viewpoint"] == ["39.400000,-104.752750"]
             page.locator("#location-query").fill("Franktown")
@@ -93,7 +94,7 @@ try:
             expect(page.locator("#lat")).to_have_value("39.3901")
             expect(page.locator("#lon")).to_have_value("-104.7501")
             assert page.evaluate("JSON.parse(localStorage.getItem('fos-district-map-v1')).area.lat") == 39.3901
-            page.locator("#setup summary").click()
+            page.locator("#setup > summary").click()
             page.locator("#preset").click()
             page.locator("#km").fill("6")
             page.locator("#load").click()
@@ -136,7 +137,10 @@ try:
             assert page.locator("#imagery-frame").get_attribute("src") is None
             page.locator("#start").click()
             expect(page.locator("#road-map")).to_be_visible()
+            expect(page.locator("#quiz-header")).to_be_visible()
+            expect(page.locator(".global-site-header")).to_be_hidden()
             expect(page.locator("#map-tools")).to_be_visible()
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
             expect(page.locator("#context-note")).to_contain_text("Wider surroundings loaded")
             assert context_requests
             page.locator("#zoom-out").click()
@@ -169,6 +173,39 @@ try:
                 page.locator("#next").click()
             expect(page.locator("#results")).to_be_visible()
             expect(page.locator("#review .dm-review")).to_have_count(5)
+            if width==1440 and not configured:
+                if page.locator("#practice-missed").is_visible():
+                    page.locator("#practice-missed").click()
+                    expect(page.locator("#quiz-header")).to_be_visible()
+                    page.once("dialog",lambda d:d.accept())
+                    page.locator("#finish").click()
+                with page.expect_download() as report:
+                    page.locator("#download-results").click()
+                assert "Training evidence" in report.value.path().read_text()
+                page.locator("#return-learn").click()
+                page.locator("#practice").click()
+                page.locator("#difficulty").select_option("expert")
+                page.locator("#start").click()
+                expect(page.locator("#typed-answer")).to_be_visible()
+                page.locator("#street-answer").fill("Definitely wrong")
+                page.locator("#typed-answer button").click()
+                expect(page.locator("#feedback")).to_contain_text("Not quite")
+                expect(page.locator("#show-location")).to_be_visible()
+                assert page.evaluate("window.mapLabels")==[]
+                page.locator("#show-location").click()
+                assert len(page.evaluate("window.mapLabels"))>0
+                page.locator("#show-location").click()
+                assert page.evaluate("window.mapLabels")==[]
+                page.once("dialog",lambda d:d.accept())
+                page.locator("#finish").click()
+                expect(page.locator("#practice-missed")).to_be_visible()
+                page.locator("#practice-missed").click()
+                expect(page.locator("#typed-answer")).to_be_visible()
+                page.once("dialog",lambda d:d.accept())
+                page.locator("#finish").click()
+                page.locator("#return-learn").click()
+                page.locator("#practice").click()
+                page.locator("#difficulty").select_option("all")
             page.locator("#test").click()
             page.clock.install()
             page.locator("#start").click()
@@ -233,7 +270,17 @@ try:
                 with page.expect_download() as download_info:
                     page.locator("#export-profile").click()
                 data=json.loads(download_info.value.path().read_text())
-                assert len(data["profile"]["landmarks"])==3
+                assert len(data["profile"]["landmarks"])==3 and data["version"]==2
+                fresh=browser.new_page(viewport={"width":390,"height":900})
+                fresh.route("**/*",route)
+                fresh.add_init_script("localStorage.setItem('fos-stage-prompt-seen-v1','1')")
+                fresh.goto(BASE+"/district-mapping-academy.html")
+                fresh.once("dialog",lambda d:d.accept())
+                fresh.locator("#import-package").set_input_files({"name":"package.json","mimeType":"application/json","buffer":json.dumps(data).encode()})
+                expect(fresh.locator("#builder-status")).to_contain_text("original road snapshot")
+                expect(fresh.locator("#street-list button")).to_have_count(5)
+                expect(fresh.locator("#landmark-list .dm-landmark-row")).to_have_count(3)
+                fresh.close()
                 page.locator("#import-profile").set_input_files({"name":"bad.json","mimeType":"application/json","buffer":b'{}'})
                 expect(page.locator("#builder-status")).to_contain_text("Invalid district setup")
                 page.once("dialog",lambda dialog:dialog.accept())
@@ -243,7 +290,7 @@ try:
             assert page.locator("#question-type option[value=landmark]").evaluate("(o)=>o.disabled")
             page.locator("#learn").click()
             fail[0] = True
-            page.locator("#setup summary").click()
+            page.locator("#setup > summary").click()
             page.locator("#load").click()
             expect(page.locator("#status")).to_contain_text("Unable to load map")
             expect(page.locator("#street-list button")).to_have_count(5)
@@ -258,6 +305,7 @@ try:
             page.locator("#response").click()
             expect(page.locator("#response-station option")).to_contain_text("Demo station")
             expect(page.locator("#response-start")).to_be_enabled()
+            page.locator("#response-method").select_option("choices")
             page.locator("#response-start").click()
             expect(page.locator("#response-address")).to_contain_text("Intersection:")
             expect(page.locator("#response-origin")).to_contain_text("fictional")
@@ -265,7 +313,7 @@ try:
             page.locator("#zoom-in").click()
             page.locator("#reset-map").click()
             page.locator("#response-answers button").first.click()
-            expect(page.locator("#response-feedback")).to_contain_text("Mapped route:")
+            expect(page.locator("#response-feedback")).to_contain_text("Reference route:")
             expect(page.locator("#response-answers [data-correct=true]")).to_have_count(1)
             page.locator("#response-next").click()
             expect(page.locator("#response-progress")).to_contain_text("Dispatch 2")
@@ -289,11 +337,24 @@ try:
                 expect(page.locator("#builder-status")).to_contain_text("District setup imported")
                 page.locator("#response").click()
                 page.locator("#response-station").select_option("station")
+                page.locator("#response-method").select_option("sequence")
                 page.locator("#response-start").click()
                 expect(page.locator("#response-address")).to_have_text("Training address: Verified fixture address")
                 expect(page.locator("#response-origin")).to_have_text("From Fixture station")
-                page.locator("#response-answers button").first.click()
-                expect(page.locator("#response-feedback")).to_contain_text("Mapped route:")
+                route_names=page.evaluate("""async()=>{
+                  const c=await import('/js/district-mapping-core.js'),r=await import('/js/district-mapping-response.js');
+                  const data=JSON.parse(localStorage.getItem('fos-district-map-v1'));
+                  const profile=JSON.parse(localStorage.getItem('fos-district-profiles-v2'))[Object.keys(JSON.parse(localStorage.getItem('fos-district-profiles-v2'))).find(k=>JSON.parse(localStorage.getItem('fos-district-profiles-v2'))[k].landmarks.some(m=>m.id==='station'))];
+                  const net=r.responseNetwork({...c.normalize(data.raw,c.boundsFor(data.area)),area:data.area,profile});
+                  return r.responseScenarios(net,'station').find(q=>q.target.address).target.route.sequence;
+                }""")
+                for name in route_names:
+                    page.locator("#route-street").select_option(name)
+                    page.locator("#route-add").click()
+                expect(page.locator("#route-sequence li")).to_have_count(len(route_names))
+                page.locator("#route-submit").click()
+                expect(page.locator("#response-feedback")).to_contain_text("Connected route")
+                expect(page.locator("#response-feedback")).to_contain_text("Reference route:")
                 page.once("dialog",lambda d:d.accept())
                 page.locator("#response-finish").click()
                 page.locator("#response-retry").click()

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {boundsFor, queryFor, normalize, questionsFor, score, FRANKTOWN} from '../js/district-mapping-core.js';
 const bounds=boundsFor(FRANKTOWN);
 assert.throws(()=>boundsFor({lat:NaN,lon:0,km:1}));
-assert.throws(()=>boundsFor({lat:0,lon:0,km:11}));
+assert.throws(()=>boundsFor({lat:0,lon:0,km:26}));
 assert.match(queryFor(bounds),/out tags geom/);
 const names=['Oak','Elm','First','Second','Third','Oak'];
 const elements=names.map((name,i)=>({type:'way',tags:{name,highway:'residential'},geometry:[{lat:FRANKTOWN.lat+i*.001,lon:bounds.west-.01},{lat:FRANKTOWN.lat+i*.001,lon:bounds.east+.01}]}));
@@ -181,3 +181,27 @@ const roadsWide=await loadSurroundingRoadData(FRANKTOWN,'osm',async url=>{
 assert.ok(roadsWide.some(r=>r.label==='Outer context road'));
 await assert.rejects(loadSurroundingRoadData(FRANKTOWN,'osm',async()=>({ok:false})));
 console.log('Wider visual-only road context, provider failure tests passed');
+
+const {trainingQuestions,validateSettings,recallKey,recallAnswer,districtPackage,validatePackage,reportText}=await import('../js/district-mapping-training.js');
+const config={category:'street',difficulty:'all',count:50,minutes:25,passing:90,landmarks:false};
+assert.equal(trainingQuestions(responseDistrict,config).length,44);
+assert.ok(trainingQuestions(responseDistrict,{...config,difficulty:'beginner'}).length>=1);
+assert.ok(trainingQuestions(responseDistrict,{...config,difficulty:'advanced'}).length<44);
+assert.equal(validateSettings({difficulty:'expert',category:'landmark'}).category,'street');
+assert.equal(recallKey('South Castlewood Road'),'s castlewood rd');
+assert.equal(recallAnswer('State Highway 83',{key:'correct',label:'State Hwy 83'}),'correct');
+assert.equal(recallAnswer('State Highway 86',{key:'correct',label:'State Hwy 83'}),'typed-incorrect');
+const packageData=districtPackage(FRANKTOWN,tigerRoadData(snapshot.layers,snapshot.sourceDate),responseDistrict.profile,config);
+const verified=validatePackage(JSON.parse(JSON.stringify(packageData)));
+assert.equal(verified.streetCount,44);
+assert.deepEqual(verified.settings,config);
+assert.throws(()=>validatePackage({version:2,area:FRANKTOWN,raw:{elements:[]},profile:responseDistrict.profile}));
+assert.match(reportText({area:'Training',kind:'Test',date:'2026-12-28',percent:100,correct:1,total:1,answered:1,seconds:2,passing:80,items:[{target:'A',correct:true,answer:'A'}]}),/Passing target: 80%/);
+const {validateStreetSequence}=await import('../js/district-mapping-response.js');
+for(const q of demoQuestions){
+ const accepted=validateStreetSequence(responseNet,q.station.node,q.target.node,q.target.route.sequence);
+ assert.ok(accepted,q.correct);
+ assert.equal(validateStreetSequence(responseNet,q.station.node,q.target.node,['Not a street']),null);
+}
+assert.ok(boundsFor({...FRANKTOWN,km:25}).north>bounds.north);
+console.log('Assessment settings, typed recall, self-contained district packages, reports, and connected route grading passed');
