@@ -20,11 +20,11 @@ try:
     time.sleep(.5)
     with sync_playwright() as p:
         browser = p.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH") or None, args=["--no-sandbox"])
-        for width in (1440,390,320):
-            page = browser.new_page(viewport={"width": width, "height": 900})
+        for width,height in [(1440,900),(390,844),(320,640)]:
+            page = browser.new_page(viewport={"width": width, "height": height})
             fail = [False]
             tiger_available = [False]
-            census_fixture=json.loads((ROOT/"data/franktown-tiger-roads.json").read_text())
+            census_fixture=json.loads((ROOT/"tools/fixtures/district-road-snapshot.json").read_text())
             google_map_requests = []
             context_requests = []
             def route(r):
@@ -72,6 +72,11 @@ try:
             expect(page.locator("#roadmap-training-return")).to_be_visible()
             page.goto(BASE + "/district-mapping-academy.html")
             expect(page.locator("#roadmap-training-return")).to_be_hidden()
+            page.evaluate("""fixture=>localStorage.setItem('fos-district-map-v1',JSON.stringify({area:{name:'Franktown, Colorado — training area',lat:39.39138,lon:-104.75275,km:5},raw:fixture,loadedAt:'2026-01-01'}))""",fixture)
+            page.reload()
+            expect(page.locator("#work")).to_be_hidden()
+            assert page.evaluate("localStorage.getItem('fos-district-map-v1')") is None
+
             assert page.locator("#lat").input_value()=="" and page.locator("#lon").input_value()==""
             expect(page.locator("#load")).to_be_disabled()
             assert not page.locator("#map-options").evaluate("(e)=>e.open")
@@ -84,6 +89,10 @@ try:
             expect(page.locator("#district")).to_have_text("123 Fixture St, Test City, CO")
             expect(page.locator("#lat")).to_have_value("39.39")
             expect(page.locator("#guided-study")).to_be_visible()
+            if width<=600:
+                page.wait_for_function("document.getElementById('road-map').getBoundingClientRect().top < 200")
+                assert page.evaluate("document.getElementById('road-map').compareDocumentPosition(document.getElementById('guided-study')) & Node.DOCUMENT_POSITION_FOLLOWING")
+                assert page.locator("#map").bounding_box()["y"]>=0
             page.locator("#setup > summary").click()
             # One-shot GPS: denied access must preserve the selected center,
             # then browser-provided coordinates auto-load without manual entry.
@@ -166,6 +175,15 @@ try:
             page.locator("#start").click()
             expect(page.locator("#road-map")).to_be_visible()
             expect(page.locator("#quiz-header")).to_be_visible()
+            if width<=600:
+                page.wait_for_function("document.getElementById('road-map').getBoundingClientRect().top < 200")
+                assert page.locator("#road-map").bounding_box()["y"]>=0
+                # Four answer choices should fit on a normal portrait phone without
+                # needing to scroll past the map.
+                if width==390:
+                    box=page.locator("#answers").bounding_box()
+                    assert box["y"]+box["height"]<=height,box
+
             expect(page.locator(".global-site-header")).to_be_hidden()
             expect(page.locator("#map-tools")).to_be_visible()
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
@@ -500,7 +518,7 @@ try:
             assert not google_map_requests
             assert not errors, errors
             page.close()
-            print(f"{width}px: map-only UI, learn, practice, test, timeout, cache, error fallback, virtual response, GPS permission / auto-load, Roadmap hub selection and layout passed")
+            print(f"{width}×{height}px: map-first UI, learn, practice, test, timeout, cache, error fallback, virtual response, GPS permission / auto-load, Roadmap hub selection and layout passed")
         browser.close()
 finally:
     server.terminate()

@@ -8,6 +8,21 @@ import {DEFAULT_SETTINGS,validateSettings,trainingQuestions,recallAnswer,distric
 const $=id=>document.getElementById(id), show=(id,value)=>{$(id).hidden=!value;};
 show('roadmap-training-return',new URLSearchParams(location.search).get('source')==='roadmap');
 const CACHE='fos-district-map-v1', MAX_SIZE=4_000_000;
+const RETIRED_NAME='Franktown, Colorado — training area';
+function retiredPreset(area){return area?.name===RETIRED_NAME&&Math.abs(Number(area.lat)-39.39138)<1e-6&&Math.abs(Number(area.lon)+104.75275)<1e-6;}
+const mobileLayout=matchMedia('(max-width:600px)');
+function arrangeStudyLayout(){
+  const guide=$('guided-study'),builder=$('builder'),map=$('road-map'),afterMap=$('context-note');
+  if(mobileLayout.matches){
+    afterMap.after(guide);guide.after(builder);
+  }else{
+    $('start-panel').before(guide);$('map-instructions').closest('.dm-map-head').before(builder);
+  }
+}
+mobileLayout.addEventListener('change',arrangeStudyLayout);arrangeStudyLayout();
+function mobileFocus(){if(mobileLayout.matches)requestAnimationFrame(()=>{if(district&&phase!=='playing')$('work').scrollIntoView({block:'start',behavior:'instant'});});}
+$('change-district').onclick=()=>{if(phase==='playing'||edit||busy)return;$('setup').open=true;$('setup').scrollIntoView({block:'start',behavior:'smooth'});};
+
 let district=null, mode='learn', phase='idle', questions=[], answers=[], index=0, deadline=0, timerId, selected=null, busy=false;
 let view={x:0,y:0,zoom:1}, pointer=null, edit=null, selectedMark=null, locationBusy=false,gpsPending=false;
 let responseNet=null,responseItems=[],responseIndex=0,responseAnswers=[],responseStarted=0,responseRevealed=false,routeSequence=[],responseMethod='sequence',traineeRoute=null;
@@ -22,10 +37,11 @@ function saveFile(filename,text,type='text/plain'){const blob=new Blob([text],{t
 function rememberReport(report){report.districtKey=profileKey(district.area);lastReport=report;try{const list=JSON.parse(localStorage.getItem('fos-district-result-history-v1')||'[]');localStorage.setItem('fos-district-result-history-v1',JSON.stringify([report,...list].slice(0,20)));}catch{}renderDashboard();}
 async function copyReport(statusId){if(!lastReport)return;try{await navigator.clipboard.writeText(reportText(lastReport));$(statusId).textContent='Copied. Paste this training evidence into your Roadmap record for instructor review.';}catch{$(statusId).textContent='Clipboard unavailable. Use Download results instead.';}}
 function downloadReport(){if(lastReport)saveFile('fireops-district-results.txt',reportText(lastReport));}
+function matchesCurrentDistrict(r){return !!(r&&district&&(r.districtKey===profileKey(district.area)||(!r.districtKey&&r.area===district.area.name)));}
 function renderDashboard(){
   let records=[];try{records=JSON.parse(localStorage.getItem('fos-district-result-history-v1')||'[]');}catch{}
   if(!Array.isArray(records))records=[];
-  const matches=records.filter(r=>r&&district&&(r.districtKey===profileKey(district.area)||(!r.districtKey&&r.area===district.area.name)));
+  const matches=records.filter(matchesCurrentDistrict);
   const recent=matches.filter(r=>Date.parse(r.date)>=Date.now()-7*86400000);
   const total=recent.reduce((n,r)=>n+(Number(r.total)||0),0),correct=recent.reduce((n,r)=>n+(Number(r.correct)||0),0);
   $('week-rounds').textContent=recent.length+' '+(recent.length===1?'round':'rounds');
@@ -47,7 +63,7 @@ async function libraryOp(mode,operation){
 }
 async function renderLibrary(){
   const list=$('saved-districts');
-  try{const records=await libraryOp('readonly',store=>store.getAll());list.replaceChildren();
+  try{const records=(await libraryOp('readonly',store=>store.getAll())).filter(entry=>!retiredPreset(entry.value?.area));list.replaceChildren();
     for(const entry of records){const row=document.createElement('div');row.className='dm-saved-row';
       const open=button(entry.value.area.name,()=>{if(busy||edit||phase==='playing')return;try{
         const next=validatePackage(entry.value);
@@ -120,7 +136,7 @@ function startGuided(){
   if(!lesson)return;
   if(lesson.id==='tour'){
     selectMode('learn');guideTour=trainingQuestions(district,studyConfig('find')).slice(0,5).map(q=>q.target);guideIndex=0;
-    show('guided-study',false);show('guide-tour',true);show('builder',false);show('learn-panel',false);renderTour();return;
+    document.body.classList.add('dm-tour');show('guided-study',false);show('guide-tour',true);show('builder',false);show('learn-panel',false);renderTour();return;
   }
   selectMode(lesson.test?'test':'practice');guideRound=lesson.id;
   const config=studyConfig(lesson.exercise),keys=lesson.exercise==='dispatch'?null:guideProgress().streetKeys||null,items=trainingQuestions(district,config,Math.random,keys);
@@ -132,16 +148,16 @@ $('guide-tour-next').onclick=()=>{
   if(!guideTour.length)return;
   if(++guideIndex<guideTour.length){renderTour();return;}
   const saved=writeGuide({...guideProgress(),tour:true,streetKeys:guideTour.map(s=>s.key)});selectMode('learn');if(!saved)status('Study progress could not be saved on this device.',true);
-  $('guided-study').scrollIntoView({block:'start'});
+  if(mobileLayout.matches)mobileFocus();else $('guided-study').scrollIntoView({block:'start'});
 };
 function renderHistory(){
   const list=$('history-list');list.replaceChildren();let records=[];
   try{records=JSON.parse(localStorage.getItem('fos-district-result-history-v1')||'[]');if(!Array.isArray(records))records=[];}catch{}
-  for(const record of records){if(!record||!Array.isArray(record.items))continue;const row=document.createElement('div');row.className='dm-review';const heading=document.createElement('strong'),details=document.createElement('small');heading.textContent=record.kind+' • '+record.percent+'%';details.textContent=record.area+' · '+new Date(record.date).toLocaleDateString();const download=button('Download',()=>saveFile('fireops-district-results.txt',reportText(record)));row.append(heading,details,download);list.append(row);}
-  if(!list.children.length)list.textContent='No completed sessions saved on this device.';
+  for(const record of records){if(!matchesCurrentDistrict(record)||!Array.isArray(record.items))continue;const row=document.createElement('div');row.className='dm-review';const heading=document.createElement('strong'),details=document.createElement('small');heading.textContent=record.kind+' • '+record.percent+'%';details.textContent=record.area+' · '+new Date(record.date).toLocaleDateString();const download=button('Download',()=>saveFile('fireops-district-results.txt',reportText(record)));row.append(heading,details,download);list.append(row);}
+  if(!list.children.length)list.textContent='No completed sessions for this district.';
   $('clear-history').disabled=!list.children.length;
 }
-$('clear-history').onclick=()=>{if(confirm('Clear training result history on this device?')){try{localStorage.removeItem('fos-district-result-history-v1');}catch{}renderHistory();renderDashboard();}};
+$('clear-history').onclick=()=>{if(confirm('Clear results for this district? Other district records are kept.')){try{const all=JSON.parse(localStorage.getItem('fos-district-result-history-v1')||'[]');localStorage.setItem('fos-district-result-history-v1',JSON.stringify(all.filter(r=>!matchesCurrentDistrict(r))));}catch{}renderHistory();renderDashboard();}};
 for(const id of ['download-results','download-response'])$(id).onclick=downloadReport;
 $('copy-results').onclick=()=>copyReport('result-status');$('copy-response').onclick=()=>copyReport('response-result-status');
 const canvas=$('map'), ctx=canvas.getContext('2d');
@@ -190,8 +206,8 @@ function setDistrict(area,raw,loadedAt=new Date().toISOString(),save=true){
   district.sourceNote=(census?'U.S. Census TIGERweb'+(raw.sourceDate?' ('+raw.sourceDate+')':''):'OpenStreetMap')+' · loaded '+new Date(loadedAt).toLocaleDateString();
   $('map-attribution').textContent=census?'Source: U.S. Census Bureau · TIGERweb':'© OpenStreetMap contributors · ODbL';
   $('map-attribution').href=census?'https://tigerweb.geo.census.gov/tigerweb/':'https://www.openstreetmap.org/copyright';
-  show('work',true);$('setup').open=false;
-  applyProfile();selectMode('learn');
+  show('work',true);document.body.classList.add('dm-loaded');$('setup').open=false;
+  applyProfile();selectMode('learn');mobileFocus();
 }
 async function load(){
   if(busy||phase==='playing'||edit)return;
@@ -207,7 +223,7 @@ $('area-form').addEventListener('submit',e=>{e.preventDefault();load();});
 $('clear').onclick=()=>{
   if(phase==='playing'||edit)return;
   try{localStorage.removeItem(CACHE);}catch{}
-  district=null;$('area-name').value='';$('lat').value='';$('lon').value='';updateSetupControls();show('work',false);$('setup').open=true;status('Saved map cleared.');
+  district=null;document.body.classList.remove('dm-loaded','dm-tour');$('area-name').value='';$('lat').value='';$('lon').value='';updateSetupControls();show('work',false);$('setup').open=true;status('Saved map cleared.');
 };
 $('export-query').onclick=()=>{try{const query=queryFor(boundsFor(formArea()));window.open('https://overpass-turbo.eu/?Q='+encodeURIComponent(query),'_blank','noopener,noreferrer');}catch(error){status(error.message,true);}};
 $('import').onchange=async e=>{
@@ -363,7 +379,7 @@ function lockSession(locked){
 }
 function selectMode(next){
   if(!district||phase==='playing'||edit||gpsPending)return;
-  clearInterval(timerId);guideRound=null;guideTour=[];show('guide-tour',false);mode=next;renderDashboard();phase='idle';revealLocation=false;selected=null;selectedMark=null;answers=[];questions=[];index=0;
+  clearInterval(timerId);document.body.classList.remove('dm-tour');guideRound=null;guideTour=[];show('guide-tour',false);mode=next;renderDashboard();phase='idle';revealLocation=false;selected=null;selectedMark=null;answers=[];questions=[];index=0;
   for(const id of ['learn','practice','test','response'])$(id).setAttribute('aria-pressed',String(id===mode));
   responseItems=[];responseAnswers=[];responseIndex=0;responseRevealed=false;deadline=0;
   canvas.style.touchAction=mode==='learn'||mode==='response'?'none':'pan-y';canvas.tabIndex=mode==='learn'||mode==='response'?0:-1;
@@ -508,7 +524,7 @@ function beginEdit(kind){
   edit={kind,points:kind==='boundary'?district.profile.polygon.map(p=>({...p})):[],point:null};
   $('edit-help').textContent=kind==='boundary'?'Tap the map to add boundary corners in order. Drag to pan, zoom for precision, then save.':'Name the location, choose a type, then tap the map to place its marker.';
   $('edit-location').textContent=kind==='boundary'?edit.points.length+' points':'Choose a location on the map.';
-  $('builder-tools').open=true;show('edit-panel',true);show('landmark-fields',kind==='landmark');show('undo-point',kind==='boundary');$('landmark-name').value='';$('landmark-type').value='Fire station';
+  $('map-instructions').closest('.dm-map-head').before($('builder'));$('builder-tools').open=true;show('edit-panel',true);show('landmark-fields',kind==='landmark');show('undo-point',kind==='boundary');$('landmark-name').value='';$('landmark-type').value='Fire station';
   canvas.dataset.edit='true';$('setup').style.display='none';
   for(const id of ['draw-boundary','add-landmark','reset-boundary','learn','practice','test','response','export-profile','import-profile'])$(id).disabled=true;
   show('learn-panel',false);renderGuide();
@@ -529,7 +545,7 @@ function placeEditPoint(point){
 function finishEdit(){
   edit=null;delete canvas.dataset.edit;show('edit-panel',false);$('setup').style.display='';
   for(const id of ['draw-boundary','add-landmark','learn','response','export-profile','import-profile'])$(id).disabled=false;
-  show('learn-panel',true);updateMapSelection();renderLandmarks();refreshAvailability();draw();renderGuide();
+  show('learn-panel',true);arrangeStudyLayout();updateMapSelection();renderLandmarks();refreshAvailability();draw();renderGuide();
 }
 $('draw-boundary').onclick=()=>beginEdit('boundary');
 $('add-landmark').onclick=()=>beginEdit('landmark');
@@ -663,4 +679,4 @@ function finishResponse(){
   $('response-result-status').textContent='';rememberReport({area:district.area.name,kind:'Virtual Response',date:new Date().toISOString(),percent:Math.round(correct/total*100),correct,total,answered:responseAnswers.length,seconds:Math.floor((Date.now()-responseStarted)/1000),items:responseItems.map((q,i)=>({target:q.target.name,correct:!!responseAnswers[i]?.correct,answer:responseAnswers[i]?.label||'Not answered'}))});$('response-results').focus();
 }
 $('response-retry').onclick=()=>selectMode('response');$('response-learn').onclick=()=>selectMode('learn');
-try{const cached=JSON.parse(localStorage.getItem(CACHE)||'null');if(cached&&cached.area?.name==='Franktown, Colorado — training area'&&cached.area?.lat===39.39138&&cached.area?.lon===-104.75275){localStorage.removeItem(CACHE);}else if(cached){status('Saved map restored from this device. Load again to refresh the road data.');setDistrict(cached.area,cached.raw,cached.loadedAt,false);}}catch{try{localStorage.removeItem(CACHE);}catch{}status('Saved map could not be restored. Load a training area again.',true);}
+try{const cached=JSON.parse(localStorage.getItem(CACHE)||'null');if(cached&&retiredPreset(cached.area)){localStorage.removeItem(CACHE);}else if(cached){status('Saved map restored from this device. Load again to refresh the road data.');setDistrict(cached.area,cached.raw,cached.loadedAt,false);}}catch{try{localStorage.removeItem(CACHE);}catch{}status('Saved map could not be restored. Load a training area again.',true);}

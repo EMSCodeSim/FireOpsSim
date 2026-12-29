@@ -75,3 +75,38 @@ body.dm-playing #guided-study{display:none!important}
 .dm-quiz-actions{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:8px;margin-top:12px}.dm-quiz-actions button{min-height:48px}
 #guide-tour-next{width:100%;max-width:360px}#tap-submit{min-height:48px}
 @media(max-width:600px){.dm-mast{padding:14px}.dm-guide-heading{gap:6px}.dm-guide-heading button{width:100%}.dm-guide-heading p{font-size:.87rem}.dm-modes button{flex:1 1 22%;font-size:.78rem;padding:8px 4px;min-height:44px}.dm-modes #response{flex:1 1 30%}.dm-map-head p{width:100%;margin:2px 0}.dm-map-head .dm-actions{width:100%}.dm-guide-lessons{grid-template-columns:1fr}.dm-guide-lessons li:last-child{grid-column:auto}body.dm-playing .dm-map-head .dm-actions{grid-template-columns:auto auto 1fr 1fr}body.dm-playing .dm-map-head button{min-height:42px}}
+
+/* Phone workspace: show the map before the detailed study plan and tools. */
+#change-district{order:1;font-size:.82rem;min-height:40px}.dm-district-title{flex:1;min-width:0}.dm-district-title h2{overflow-wrap:anywhere}.dm-district-top .dm-modes{order:2}
+#context-note{margin:2px 0;color:#52657a}
+@media(max-width:600px){
+  body.dm-loaded .global-site-header,body.dm-loaded .site-header{display:none!important}
+  body.dm-loaded .dm-wrap{margin:4px auto 20px;width:calc(100% - 12px)}
+  body.dm-loaded .dm-mast{padding:7px 10px;border-radius:8px;border-bottom-width:2px}
+  body.dm-loaded .dm-mast h1{font-size:1.08rem;margin:2px 0}
+  body.dm-loaded .dm-mast p{display:none}
+  body.dm-loaded .dm-mast a{font-size:.72rem}
+  body.dm-loaded #setup:not([open]){padding:7px 10px;margin-top:6px}
+  body.dm-loaded #setup:not([open])>summary{font-size:.85rem}
+  body.dm-loaded #status:not([data-error=true]){position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden;white-space:nowrap;padding:0;margin:0;border:0}
+  body.dm-loaded #work{padding:8px;margin-top:6px}
+  .dm-district-top{gap:5px}.dm-district-title h2{font-size:1.04rem;margin:0}.dm-district-title #data-note{font-size:.68rem;margin:1px 0}
+  #change-district{min-height:38px;padding:5px 9px}
+  .dm-district-top .dm-modes{width:100%;flex-wrap:nowrap;gap:2px;padding:2px}.dm-district-top .dm-modes button{flex:1 1 0;font-size:.74rem;min-height:42px;padding:5px 3px}.dm-district-top .dm-modes #response{flex:1.4 1 0}
+  .dm-map-head{margin:5px 0;gap:3px}.dm-map-head p{font-size:.76rem;line-height:1.2}
+  .dm-map-head .dm-actions{display:flex;flex-wrap:nowrap;gap:4px;width:100%}.dm-map-head .dm-actions button{flex:1;min-height:42px;padding:5px 6px;font-size:.8rem}.dm-map-head .dm-actions #zoom-in,.dm-map-head .dm-actions #zoom-out{flex:0 0 44px}
+  .dm-map canvas{height:clamp(275px,42dvh,365px)}
+  #guided-study{margin:7px 0;padding:9px}.dm-guide-heading{flex-direction:row;align-items:center;gap:8px}.dm-guide-heading h3{font-size:1rem;margin:1px 0}.dm-guide-heading p{font-size:.74rem;line-height:1.25}.dm-guide-heading button{width:auto;flex:0 0 auto;max-width:47%;font-size:.82rem;line-height:1.25;padding:7px 10px;min-height:44px}.dm-guide-progress{margin:5px 0;height:4px}#guide-outline{padding:3px 0}#guide-outline>summary{font-size:.78rem}
+  #context-note{font-size:.69rem;line-height:1.2}#map-attribution{font-size:.65rem;line-height:1.1}
+  body.dm-tour .dm-mast,body.dm-tour #setup,body.dm-tour #work>.dm-top,body.dm-tour #training-dashboard{display:none!important}
+  body.dm-tour #guide-tour{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px;padding:4px 0 6px;position:sticky}
+  #guide-tour .dm-top{grid-column:1/-1}#guide-tour h3{font-size:1.08rem;margin:0;align-self:center}#guide-tour p{grid-column:1;grid-row:3;margin:0;font-size:.74rem;line-height:1.25}#guide-tour-next{grid-column:2;grid-row:2/4;align-self:center;width:auto;max-width:140px;font-size:.82rem;padding:7px 10px;min-height:44px}
+  body.dm-playing #work{padding:6px;margin-top:0}body.dm-playing .dm-wrap{margin-top:0}body.dm-playing .dm-session-header{padding:5px 0;margin:0}body.dm-playing .dm-session-header h3{font-size:1.04rem;margin:3px 0}
+  body.dm-playing .dm-map canvas{height:clamp(255px,36dvh,310px)}
+  body.dm-playing .dm-map-head .dm-actions{display:flex;flex-wrap:nowrap;gap:4px}body.dm-playing .dm-map-head .dm-actions button{min-height:42px;padding:5px;font-size:.76rem}body.dm-playing .dm-map-head p{font-size:.73rem;line-height:1.15;margin:1px 0}
+  body.dm-playing #quiz{margin-top:3px}body.dm-playing .dm-answers{margin:4px 0;gap:5px}body.dm-playing .dm-answers button{min-height:44px;padding:6px 7px}
+  body.dm-playing #tap-panel{padding:6px}body.dm-playing #tap-panel p{margin:0 0 5px;font-size:.8rem}body.dm-playing #tap-panel .dm-actions{gap:4px}body.dm-playing #tap-panel .dm-actions button{min-height:44px;font-size:.77rem;padding:5px 7px}
+  body.dm-playing .dm-quiz-actions{margin-top:4px;gap:5px}body.dm-playing .dm-quiz-actions button{min-height:44px}
+  body.dm-playing #feedback:empty{display:none}body.dm-playing #response-dispatch{padding:5px 8px;margin:2px 0}body.dm-playing #response-dispatch h3{display:none}body.dm-playing #response-dispatch p{margin:3px 0;font-size:.76rem}body.dm-playing #response-dispatch #response-address{font-size:1rem}
+}
+@media(max-width:350px){.dm-district-top .dm-modes button{font-size:.69rem}.dm-guide-heading button{max-width:44%}body.dm-playing .dm-map canvas{height:250px}}
