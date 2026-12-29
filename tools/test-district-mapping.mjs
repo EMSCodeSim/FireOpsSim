@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import {boundsFor, queryFor, normalize, questionsFor, score, FRANKTOWN} from '../js/district-mapping-core.js';
+import {boundsFor, queryFor, normalize, questionsFor, score} from '../js/district-mapping-core.js';
+const FRANKTOWN={name:'Test fixture',lat:39.39138,lon:-104.75275,km:5};
 const bounds=boundsFor(FRANKTOWN);
 assert.throws(()=>boundsFor({lat:NaN,lon:0,km:1}));
 assert.throws(()=>boundsFor({lat:0,lon:0,km:26}));
@@ -43,18 +44,17 @@ assert.throws(()=>imageryUrls({lat:NaN,lon:0,zoom:15}));
 console.log('District imagery URL and selected-road tests passed');
 
 const {readFileSync}=await import('node:fs');
-const {isFranktownPreset,tigerUrl,tigerRoadData,loadRoadData}=await import('../js/district-mapping-sources.js');
+const {tigerUrl,tigerRoadData,loadRoadData}=await import('../js/district-mapping-sources.js');
 const snapshot=JSON.parse(readFileSync(new URL('../data/franktown-tiger-roads.json',import.meta.url),'utf8'));
 const real=normalize(tigerRoadData(snapshot.layers,snapshot.sourceDate),bounds);
 assert.equal(real.streets.length,44);
 for(const name of ['State Hwy 83','State Hwy 86','Castlewood Canyon Rd'])assert.ok(real.streets.some(s=>s.label===name));
 assert.equal(snapshot.sourceDate,'2026-01-01');
-assert.ok(isFranktownPreset(FRANKTOWN));assert.ok(!isFranktownPreset({...FRANKTOWN,km:6}));
 assert.equal(new URL(tigerUrl(2,bounds)).searchParams.get('outFields'),'NAME,MTFCC');
 assert.throws(()=>tigerRoadData([{features:[]},{features:[]},{features:[],exceededTransferLimit:true}]));
 const calls=[];
-const snapshotLoaded=await loadRoadData(FRANKTOWN,async url=>{calls.push(url);return {ok:true,json:async()=>snapshot};});
-assert.equal(snapshotLoaded.source,'tiger');assert.deepEqual(calls,['/data/franktown-tiger-roads.json']);
+const locationLoaded=await loadRoadData(FRANKTOWN,async url=>{calls.push(url);return {ok:true,json:async()=>({elements})};});
+assert.equal(locationLoaded.source,'osm');assert.ok(calls.length===1&&calls[0].startsWith('https://overpass-api.de/'));
 const fallbackCalls=[];
 const custom={...FRANKTOWN,km:6};
 const fallback=await loadRoadData(custom,async url=>{
@@ -65,7 +65,7 @@ const fallback=await loadRoadData(custom,async url=>{
 });
 assert.equal(fallback.source,'tiger');assert.equal(fallbackCalls.length,4);
 await assert.rejects(loadRoadData(custom,async()=>({ok:false,status:503})));
-console.log('Real Franktown Census snapshot, provider fallback, and failure tests passed');
+console.log('Location-first live map lookup, Census fixture, provider fallback, and failure tests passed');
 
 const {inside,validateBoundary,roadsWithin,streetsFor,validateProfile,intersectionsFor,districtQuestions,profileKey}=await import('../js/district-mapping-builder.js');
 const pt=(x,y)=>({lon:FRANKTOWN.lon+x*.001,lat:FRANKTOWN.lat+y*.001});
@@ -217,3 +217,10 @@ assert.equal(nearestStreetAt([],p=>p,{x:1,y:1}),null);
 assert.ok(distanceMeters({lat:39,lon:-105},{lat:39.0005,lon:-105})<DISPATCH_TOLERANCE);
 assert.ok(distanceMeters({lat:39,lon:-105},{lat:39.002,lon:-105})>DISPATCH_TOLERANCE);
 console.log('Map tap exercises, dispatch generation, hit detection and distance tolerance passed');
+const focusedKeys=responseDistrict.streets.slice(0,5).map(s=>s.key);
+for(const exercise of ['name','find']){
+  const questions=trainingQuestions(responseDistrict,{exercise,count:10},Math.random,focusedKeys);
+  assert.equal(questions.length,5);
+  assert.ok(questions.every(q=>focusedKeys.includes(q.target.key)));
+}
+console.log('Guided review uses the studied street batch for recognition and map selection');

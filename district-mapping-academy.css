@@ -50,3 +50,14 @@ body.site-refresh{background:#f1f4f7}.dm-wrap{width:min(1180px,calc(100% - 32px)
 #tap-panel{background:#f8fafc;border:1px solid #d4dee8;border-radius:8px;padding:12px}#tap-panel p{margin-top:0}#tap-panel .dm-actions button{flex:1 1 auto}#feedback{font-weight:650}body.dm-playing .dm-dashboard{display:none}
 @media(max-width:600px){.dm-wrap{width:calc(100% - 20px)}.dm-mast{padding:17px}.dm-brand-mark{display:none}.dm-work{padding:12px}.dm-dashboard{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.dm-dashboard strong{font-size:1.05rem}.dm-dashboard button{grid-column:1/-1}.dm-modes button{flex:1 1 42%;font-size:.92rem}.dm-map canvas{height:340px}.dm-assessment-settings{gap:0 8px}#tap-panel{padding:9px}#tap-panel button{font-size:.86rem}}
 @media print{.dm-dashboard{display:none}}
+
+/* Location-first, guided personal study plan. */
+.dm-guide{margin:16px 0;padding:17px;border:1px solid #c7d6e2;border-left:4px solid #b32927;background:#f8fafc;border-radius:9px}
+.dm-guide-heading{display:flex;gap:12px;align-items:center;justify-content:space-between}.dm-guide-heading h3{font-size:1.35rem}.dm-guide-heading p{margin:.3rem 0}.dm-guide-heading button{flex:none}
+.dm-guide-lessons{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:14px 0 8px;padding:0;list-style:none}
+.dm-guide-lessons li{padding:10px 8px;border:1px solid #d8e1ea;border-radius:7px;background:#fff;font-size:.82rem;line-height:1.35}
+.dm-guide-lessons li strong{display:block;font-size:.9rem;color:#20394f}.dm-guide-lessons li[data-state=current]{border:2px solid #b32927;background:#fff5f4}.dm-guide-lessons li[data-state=done]{border-color:#83b69b;background:#f0faf3}.dm-guide-lessons li[data-state=skip]{background:#eef2f6;color:#637487}
+.dm-guide-result{background:#f0f5f9;border-left:4px solid #233e56;padding:14px;margin:10px 0;border-radius:6px}#guide-tour{padding:12px;background:#fff}#guide-tour .dm-top{gap:6px}#guide-tour-title{margin-top:8px}
+body.dm-playing #guided-study{display:none!important}
+@media(max-width:600px){.dm-guide{padding:12px}.dm-guide-heading{align-items:stretch;flex-direction:column}.dm-guide-lessons{grid-template-columns:repeat(2,minmax(0,1fr))}.dm-guide-lessons li:last-child{grid-column:1/-1}}
+.dm-shared-setup,.dm-manual-import{border-top:1px solid #d3dfea;padding:10px 0;margin:8px 0}.dm-shared-setup summary,.dm-manual-import summary{font-size:.93rem!important;color:#42596d}#use-gps{width:100%;max-width:450px}

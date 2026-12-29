@@ -23,6 +23,8 @@ try:
         for width, configured in [(1440, False), (390, False), (320, False), (390, True)]:
             page = browser.new_page(viewport={"width": width, "height": 900})
             fail = [False]
+            tiger_available = [False]
+            census_fixture=json.loads((ROOT/"data/franktown-tiger-roads.json").read_text())
             imagery_requests = []
             context_requests = []
             def route(r):
@@ -30,8 +32,8 @@ try:
                     r.fulfill(content_type="text/javascript", body='export const embedKey="fixture-only-not-a-real-key";')
                 elif r.request.url == BASE+"/district-location":
                     assert r.request.method == "POST"
-                    assert r.request.post_data_json == {"kind":"city","query":"Franktown","state":"08"}
-                    r.fulfill(content_type="application/json", body=json.dumps({"entries":[{"name":"Franktown, CO","lat":39.39,"lon":-104.74}]}))
+                    assert r.request.post_data_json == {"kind":"address","query":"123 Fixture St, Test City, CO","state":"08"}
+                    r.fulfill(content_type="application/json", body=json.dumps({"entries":[{"name":"123 Fixture St, Test City, CO","lat":39.39,"lon":-104.74}]}))
                 elif r.request.url.startswith(BASE): r.continue_()
                 elif r.request.url.startswith("https://www.google.com/maps/embed/v1/"):
                     imagery_requests.append(r.request.url)
@@ -45,6 +47,10 @@ try:
                     if extended: context_requests.append(q)
                     raw={"elements":fixture["elements"]+([{"type":"way","tags":{"name":"Outer Context Road","highway":"primary"},"geometry":[{"lat":39.43,"lon":-104.78},{"lat":39.43,"lon":-104.72}]}] if extended else [])}
                     r.fulfill(status=503 if fail[0] else 200, content_type="application/json", body=json.dumps(raw), headers={"Access-Control-Allow-Origin": "*"})
+                elif tiger_available[0] and r.request.url.startswith("https://tigerweb.geo.census.gov/"):
+                    import re
+                    layer=int(re.search(r"MapServer/(\d+)/query",r.request.url)[1])
+                    r.fulfill(content_type="application/json",body=json.dumps(census_fixture["layers"][layer]),headers={"Access-Control-Allow-Origin":"*"})
                 else: r.abort()
             page.route("**/*", route)
             page.add_init_script("""localStorage.setItem('fos-stage-prompt-seen-v1','1');
@@ -68,17 +74,20 @@ try:
             expect(page.locator("#roadmap-training-return")).to_be_visible()
             page.goto(BASE + "/district-mapping-academy.html")
             expect(page.locator("#roadmap-training-return")).to_be_hidden()
-            setup_sat = parse_qs(urlparse(page.locator("#setup-satellite").get_attribute("href")).query)
-            assert setup_sat["basemap"] == ["satellite"] and setup_sat["center"] == ["39.391380,-104.752750"]
-            page.locator("#advanced-area summary").click()
-            page.locator("#lat").fill("39.4")
-            assert parse_qs(urlparse(page.locator("#setup-street").get_attribute("href")).query)["viewpoint"] == ["39.400000,-104.752750"]
-            page.locator("#location-query").fill("Franktown")
+            assert page.locator("#lat").input_value()=="" and page.locator("#lon").input_value()==""
+            expect(page.locator("#setup-satellite")).to_have_attribute("aria-disabled","true")
+            assert "Franktown" not in page.locator("#setup").inner_text()
+            page.locator("#location-query").fill("123 Fixture St, Test City, CO")
             page.locator("#location-state").select_option("08")
-            page.locator("#find-city").click()
+            page.locator("#find-address").click()
             expect(page.locator("#location-results button")).to_have_count(1)
             page.locator("#location-results button").click()
+            expect(page.locator("#district")).to_have_text("123 Fixture St, Test City, CO")
             expect(page.locator("#lat")).to_have_value("39.39")
+            expect(page.locator("#guided-study")).to_be_visible()
+            page.locator("#setup > summary").click()
+            setup_sat = parse_qs(urlparse(page.locator("#setup-satellite").get_attribute("href")).query)
+            assert setup_sat["basemap"] == ["satellite"] and setup_sat["center"] == ["39.390000,-104.740000"]
             # One-shot GPS: denied access must preserve the selected center,
             # then browser-provided coordinates auto-load without manual entry.
             page.evaluate("""()=>Object.defineProperty(navigator,'geolocation',{configurable:true,value:{getCurrentPosition(ok,fail){fail({code:1})}}})""")
@@ -95,11 +104,53 @@ try:
             expect(page.locator("#lon")).to_have_value("-104.7501")
             assert page.evaluate("JSON.parse(localStorage.getItem('fos-district-map-v1')).area.lat") == 39.3901
             page.locator("#setup > summary").click()
-            page.locator("#preset").click()
+            if not page.locator("#advanced-area").evaluate("(e)=>e.open"):
+                page.locator("#advanced-area summary").click()
+            page.locator("#area-name").fill("Fixture district")
+            page.locator("#lat").fill("39.39138")
+            page.locator("#lon").fill("-104.75275")
             page.locator("#km").fill("6")
             page.locator("#load").click()
-            expect(page.locator("#district")).to_contain_text("Franktown")
+            expect(page.locator("#district")).to_contain_text("Fixture district")
             expect(page.locator("#street-list button")).to_have_count(5)
+            if width in (1440,390) and not configured:
+                expect(page.locator("#guide-summary")).to_contain_text("Study the streets")
+                page.locator("#guide-start").click()
+                expect(page.locator("#guide-tour")).to_be_visible()
+                for i in range(5):
+                    expect(page.locator("#guide-tour-progress")).to_have_text(f"Street {i+1} of 5")
+                    assert page.locator("#guide-tour-title").inner_text() in page.evaluate("window.mapLabels")
+                    page.locator("#guide-tour-next").click()
+                expect(page.locator("#guide-summary")).to_contain_text("1 of 4 lessons completed")
+                page.reload()
+                expect(page.locator("#guide-summary")).to_contain_text("1 of 4 lessons completed")
+                page.locator("#guide-start").click()
+                expect(page.locator("#question-prompt")).to_contain_text("Identify the blue highlighted street")
+                # Prove 80% threshold: finish with one answer, then retry the same recommended lesson.
+                page.locator("#answers button").first.click()
+                page.once("dialog",lambda d:d.accept())
+                page.locator("#finish").click()
+                expect(page.locator("#guide-result-note")).to_contain_text("repeat this lesson")
+                # Freeze random order for a deterministic successful attempt and check that
+                # the next drill uses the same five street targets as the completed tour.
+                targets=page.evaluate("""async()=>{
+                  window.savedRandom=Math.random;Math.random=()=>.4;
+                  const c=await import('/js/district-mapping-core.js'),t=await import('/js/district-mapping-training.js');
+                  const data=JSON.parse(localStorage.getItem('fos-district-map-v1'));
+                  const district={...c.normalize(data.raw,c.boundsFor(data.area)),profile:{polygon:[],landmarks:[]}};
+                  const progress=Object.values(JSON.parse(localStorage.getItem('fos-guided-district-v1')))[0];
+                  return t.trainingQuestions(district,{...t.DEFAULT_SETTINGS,landmarks:false},Math.random,progress.streetKeys).map(q=>q.target.label);
+                }""")
+                page.locator("#guide-result-next").click()
+                expect(page.locator("#question-prompt")).to_contain_text("Identify the blue highlighted street")
+                for target in targets:
+                    page.locator("#answers").get_by_role("button",name=target,exact=True).click()
+                    expect(page.locator("#feedback")).to_contain_text("Correct!")
+                    page.locator("#next").click()
+                expect(page.locator("#guide-result-note")).to_contain_text("Lesson complete")
+                page.evaluate("Math.random=window.savedRandom")
+                page.locator("#return-learn").click()
+                expect(page.locator("#guide-summary")).to_contain_text("Up next: Find the street")
             page.locator("#search").fill("Elm")
             expect(page.locator("#street-list button")).to_have_count(1)
             page.locator("#street-list button").click()
@@ -296,7 +347,13 @@ try:
             expect(page.locator("#street-list button")).to_have_count(5)
             page.locator("#clear").click()
             expect(page.locator("#work")).to_be_hidden()
-            page.locator("#preset").click()
+            tiger_available[0] = True
+            if not page.locator("#advanced-area").evaluate("(e)=>e.open"):
+                page.locator("#advanced-area summary").click()
+            page.locator("#area-name").fill("Census fixture district")
+            page.locator("#lat").fill("39.39138")
+            page.locator("#lon").fill("-104.75275")
+            page.locator("#km").fill("5")
             page.locator("#load").click()
             expect(page.locator("#data-note")).to_contain_text("44 named streets")
             expect(page.locator("#map-attribution")).to_contain_text("U.S. Census Bureau")

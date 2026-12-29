@@ -13,7 +13,7 @@ export function validateSettings(raw={}){
   const seconds=[0,15,30,60].includes(Number(raw.seconds))?Number(raw.seconds):0;
   return {exercise,seconds,category:exercise!=='name'?'street':difficulty==='expert'?'street':category,difficulty,count,minutes,passing,landmarks:raw.landmarks!==false};
 }
-export function trainingQuestions(district,raw={},random=Math.random){
+export function trainingQuestions(district,raw={},random=Math.random,targetKeys=null){
   const settings=validateSettings(raw),stats=new Map();
   if(settings.exercise==='dispatch'){
     const targets=intersectionsFor(district.allRoads||district.roads,district.profile.polygon).map(t=>({...t,kind:'dispatch'}));
@@ -38,6 +38,7 @@ export function trainingQuestions(district,raw={},random=Math.random){
     streets=local.slice(0,Math.max(4,Math.ceil(local.length*.6)));
   }
   const eligible=new Set(streets.map(s=>s.key));
+  if(targetKeys){const batch=new Set(targetKeys);streets=streets.filter(s=>batch.has(s.key));for(const key of eligible)if(!batch.has(key))eligible.delete(key);}
   const streetPool=districtQuestions(district,'street',district.streets.length,random).filter(q=>eligible.has(q.target.key));
   if(settings.exercise==='find')return shuffle(streets,random).slice(0,settings.count).map(s=>({target:{...s,kind:'street'},choices:[]}));
   if(settings.category==='street')return streetPool.slice(0,settings.count);
