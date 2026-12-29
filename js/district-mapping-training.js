@@ -70,15 +70,20 @@ export function reportText(report){
   return ['FireOpsSim • District Mapping Academy', 'Training evidence — instructor review required',report.area,report.kind,report.exercise?'Exercise: '+report.exercise:'',report.category?'Category: '+report.category:'',report.difficulty?'Difficulty: '+report.difficulty:'',report.date,'Score: '+report.percent+'% ('+report.correct+'/'+report.total+')','Answered: '+report.answered,'Elapsed: '+report.seconds+' seconds',report.passing!==undefined?'Passing target: '+report.passing+'% • '+(report.correct*100>=report.passing*report.total?'Met':'Not met'):'',...[...totals].map(([kind,[correct,total]])=>kind+': '+correct+'/'+total),...report.items.map((x,i)=>(i+1)+'. '+(x.correct?'Correct':'Incorrect')+' — '+x.target+' | Answer: '+x.answer)].filter(Boolean).join('\n');
 }
 
-export function nearestStreetAt(roads,project,pixel,tolerance=12){
-  let best=null,dist=tolerance;
+// Treat adjacent roads or intersections as ambiguous instead of guessing which
+// road the student intended. A closer zoom separates the candidates.
+export function nearestStreetAt(roads,project,pixel,tolerance=12,ambiguity=2){
+  const byStreet=new Map();
   for(const road of roads){if(!road.key)continue;
     for(const [a,b] of road.segments){const v=project(a),w=project(b),dx=w.x-v.x,dy=w.y-v.y;
       const t=Math.max(0,Math.min(1,((pixel.x-v.x)*dx+(pixel.y-v.y)*dy)/(dx*dx+dy*dy||1)));
       const d=Math.hypot(pixel.x-v.x-t*dx,pixel.y-v.y-t*dy);
-      if(d<dist){dist=d;best={key:road.key,label:road.label};}
+      if(d<tolerance&&d<(byStreet.get(road.key)?.distance??Infinity))byStreet.set(road.key,{key:road.key,label:road.label,distance:d});
     }
-  }return best;
+  }
+  const ranked=[...byStreet.values()].sort((a,b)=>a.distance-b.distance);
+  if(!ranked.length||(ranked.length>1&&ranked[1].distance-ranked[0].distance<ambiguity))return null;
+  return {key:ranked[0].key,label:ranked[0].label};
 }
 export function distanceMeters(a,b){
   const rad=Math.PI/180, dlat=(b.lat-a.lat)*rad,dlon=(b.lon-a.lon)*rad;

@@ -205,3 +205,7 @@ for(const exercise of ['name','find']){
   assert.ok(questions.every(q=>focusedKeys.includes(q.target.key)));
 }
 console.log('Guided review uses the studied street batch for recognition and map selection');
+const parallel=[{key:'one',label:'One',segments:[[{lat:0,lon:0},{lat:0,lon:100}]]},{key:'two',label:'Two',segments:[[{lat:1,lon:0},{lat:1,lon:100}]]}];
+assert.equal(nearestStreetAt(parallel,p=>({x:p.lon,y:p.lat}),{x:50,y:.5}),null);
+assert.equal(nearestStreetAt(parallel,p=>({x:p.lon*10,y:p.lat*10}),{x:500,y:0}).key,'one');
+console.log('Ambiguous street selections are rejected until the map is zoomed in');

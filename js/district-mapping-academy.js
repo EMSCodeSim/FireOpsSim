@@ -343,7 +343,7 @@ function pickMap(x,y){
   if(!tapExercise()||answers[index]!==undefined)return;
   if(sessionSettings.exercise==='find'){
     pickedStreet=nearestStreetAt(district.roads,p=>transform(p,canvas.clientWidth,canvas.clientHeight),{x,y});
-    $('tap-status').textContent=pickedStreet?'Street selected. Confirm or adjust your selection.':'No named road at that position. Zoom in and select a street.';
+    $('tap-status').textContent=pickedStreet?'Street selected. Confirm or adjust your selection.':'No clear street selected. Zoom in and tap away from an intersection.';
   }else{pickedPoint=fromCanvas(x,y);$('tap-status').textContent=pickedPoint?'Location selected. Confirm or adjust your selection.':'Choose a point inside the loaded training map.';}
   $('tap-submit').disabled=!(pickedStreet||pickedPoint);draw();
 }

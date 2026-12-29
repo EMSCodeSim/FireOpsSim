@@ -379,20 +379,57 @@ try:
                 page.locator("#practice").click()
                 page.locator("#exercise").select_option("find")
                 page.locator("#difficulty").select_option("all")
+                # Choose a repeatable strong road target instead of a random tiny road
+                # for the success-path interaction. Dense overlapping roads are tested
+                # separately by the ambiguity unit test.
+                page.evaluate("""async()=>{
+                  const c=await import('/js/district-mapping-core.js'),t=await import('/js/district-mapping-training.js');
+                  const d=JSON.parse(localStorage.getItem('fos-district-map-v1')),district={...c.normalize(d.raw,c.boundsFor(d.area)),profile:{polygon:[],landmarks:[]}};
+                  const majors=new Set(district.roads.filter(r=>r.kind==='primary').map(r=>r.label));
+                  let chosen=null;
+                  for(let i=1;i<100;i++){const seed=i/100,q=t.trainingQuestions(district,{exercise:'find',difficulty:'all'},()=>seed)[0];
+                    if(q&&q.target.label==='State Hwy 83'){chosen=seed;break;}
+                    if(q&&majors.has(q.target.label))chosen=seed;
+                  }
+                  if(chosen===null)throw Error('No deterministic major-road target');window.originalFindRandom=Math.random;Math.random=()=>chosen;
+                }""")
                 page.locator("#start").click()
+                page.evaluate("Math.random=window.originalFindRandom")
                 expect(page.locator("#question-prompt")).to_contain_text("Find ")
                 expect(page.locator("#focus-target")).to_be_hidden()
                 assert page.evaluate("window.mapLabels")==[]
-                # Select a segment of the requested street with the map at default zoom.
+                # Pick a segment that is unambiguously on the requested street.
+                # Dense mobile maps may require zooming before the road can be selected.
                 target=page.locator("#question-prompt").inner_text()[5:]
                 point=page.evaluate("""async name=>{
                   const c=await import('/js/district-mapping-core.js'),d=JSON.parse(localStorage.getItem('fos-district-map-v1')),b=c.boundsFor(d.area);
-                  const road=c.normalize(d.raw,b).roads.find(r=>r.label===name);
-                  const [a,z]=road.segments[Math.floor(road.segments.length/2)],p={lat:(a.lat+z.lat)/2,lon:(a.lon+z.lon)/2};
-                  const map=document.getElementById('map'),w=map.clientWidth,h=map.clientHeight,size=Math.min(w,h)*.91;
-                  return {x:w/2+((p.lon-b.west)/(b.east-b.west)-.5)*size,y:h/2+((b.north-p.lat)/(b.north-b.south)-.5)*size};
+                  const roads=c.normalize(d.raw,b).roads, map=document.getElementById('map'),w=map.clientWidth,h=map.clientHeight,size=Math.min(w,h)*.91;
+                  const project=p=>({x:w/2+((p.lon-b.west)/(b.east-b.west)-.5)*size,y:h/2+((b.north-p.lat)/(b.north-b.south)-.5)*size});
+                  const distance=(p,a,z)=>{const dx=z.x-a.x,dy=z.y-a.y,t=Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.y-a.y)*dy)/(dx*dx+dy*dy||1)));return Math.hypot(p.x-a.x-dx*t,p.y-a.y-dy*t)};
+                  const others=roads.filter(r=>r.label!==name&&r.key).flatMap(r=>r.segments.map(([a,b])=>[project(a),project(b)]));
+                  let best=null;
+                  for(const r of roads.filter(r=>r.label===name))for(const [a,z] of r.segments){
+                    for(const t of [.15,.35,.5,.65,.85]){
+                      const p=project({lat:a.lat+t*(z.lat-a.lat),lon:a.lon+t*(z.lon-a.lon)});
+                      if(p.x<16||p.x>w-16||p.y<16||p.y>h-16)continue;
+                      const separation=others.reduce((v,[a,b])=>Math.min(v,distance(p,a,b)),100);
+                      if(!best||separation>best.separation)best={...p,separation};
+                    }
+                  }return best;
                 }""",target)
-                page.locator("#map").click(position=point)
+                assert point is not None
+                canvas=page.locator("#map")
+                if point["separation"]<5:
+                    canvas.scroll_into_view_if_needed()
+                    box=canvas.bounding_box()
+                    page.mouse.move(box["x"]+point["x"],box["y"]+point["y"])
+                    page.mouse.down()
+                    page.mouse.move(box["x"]+box["width"]/2,box["y"]+box["height"]/2,steps=5)
+                    page.mouse.up()
+                    for _ in range(5):page.locator("#zoom-in").click()
+                    page.locator("#tap-center").click()
+                else:
+                    canvas.click(position={"x":point["x"],"y":point["y"]})
                 expect(page.locator("#tap-submit")).to_be_enabled()
                 page.locator("#tap-submit").click()
                 expect(page.locator("#feedback")).to_contain_text("Correct!")
