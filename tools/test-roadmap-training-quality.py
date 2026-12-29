@@ -57,6 +57,25 @@ try:
             expect(page.locator('.hub-hero h1')).to_have_text('Fire Service Training & Learning Center')
             assert page.locator('.hub-photo').evaluate('(image)=>image.complete && image.naturalWidth>0')
             expect(page.locator('.launch-grid .launch-card')).to_have_count(3)
+            expect(page.locator('.learning:visible')).to_have_count(0)
+            expect(page.locator('.tile[aria-expanded="false"]')).to_have_count(6)
+            for tile in page.locator('.tile').all():
+                anchor=tile.get_attribute('href')
+                tile.click()
+                expect(page.locator(anchor)).to_be_visible()
+                expect(page.locator('.learning:visible')).to_have_count(1)
+                expect(tile).to_have_attribute('aria-expanded','true')
+            page.locator('.learning:visible .category-close').click()
+            expect(page).to_have_url(BASE+'/roadmap/#categories')
+            expect(page.locator('.learning:visible')).to_have_count(0)
+            page.go_back()
+            expect(page.locator('#tools')).to_be_visible()
+            page.go_forward()
+            expect(page.locator('.learning:visible')).to_have_count(0)
+            page.goto('about:blank')  # A fresh document verifies external category deep links.
+            visit('/roadmap/#study')
+            expect(page.locator('#study')).to_be_visible()
+            expect(page.locator('.learning:visible')).to_have_count(1)
             hrefs=page.locator('main a[href]').evaluate_all('(nodes)=>nodes.map(a=>a.getAttribute("href"))')
             unique={}
             for h in hrefs:
