@@ -40,3 +40,11 @@
 @media(max-width:620px){.rr-training-page main>.seo-hero{padding:18px 0!important}.rr-training-page main>.seo-hero h1{font-size:clamp(25px,7.5vw,34px)!important;line-height:1.13!important}}
 
 .rr-training-page #saveContext[hidden]{display:none!important}
+/* Connected learning design: a consistent return control and calmer instructional cards. */
+.rr-training-return a{min-height:44px;padding:7px 12px;background:#fff2e9;color:#8d352b;border:1px solid #dfb6a4;border-radius:9px;font-weight:750;text-decoration:none}
+.rr-training-return a:hover{background:#fce5d7;text-decoration:underline;text-underline-offset:3px}
+.rr-training-page main>section:is(.hero,.subhero,.fd-hero,.fun-hero,.companion-hero,.instructor-hero,.stage-hero,.directory-hero,.dt-hero,.seo-hero) h1{letter-spacing:-.025em;text-wrap:balance}
+.rr-training-page :is(.drill,.study-card,.guide-card,.tool-card,.rr-lesson-figure,.rr-practice){border-radius:14px;box-shadow:0 5px 18px #301e260b}
+.rr-training-page .rr-lesson-figure{background:#f9fafc;border-color:#c9d6e0}
+.rr-training-page .rr-practice{background:#fff2e9;border-left-color:#8d352b}
+.rr-training-page :is(a,button,input,select,summary):focus-visible{outline:3px solid #a34d3d;outline-offset:3px}
