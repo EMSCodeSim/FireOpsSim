@@ -54,6 +54,9 @@ try:
                 assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1'), (width,path,'horizontal overflow')
                 assert not errors,(path,errors)
             visit('/roadmap/')
+            expect(page.locator('.hub-hero h1')).to_have_text('Fire Service Training & Learning Center')
+            assert page.locator('.hub-photo').evaluate('(image)=>image.complete && image.naturalWidth>0')
+            expect(page.locator('.launch-grid .launch-card')).to_have_count(3)
             hrefs=page.locator('main a[href]').evaluate_all('(nodes)=>nodes.map(a=>a.getAttribute("href"))')
             unique={}
             for h in hrefs:
