@@ -1,9 +1,6 @@
 // US Census TIGERweb road layers: https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/Transportation_LargeScale/MapServer
-import {FRANKTOWN,boundsFor,queryFor,normalize,contextBoundsFor} from './district-mapping-core.js';
+import {boundsFor,queryFor,normalize,contextBoundsFor} from './district-mapping-core.js';
 export const TIGER_ROOT='https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/Transportation_LargeScale/MapServer';
-export function isFranktownPreset(area){
-  return ['lat','lon','km'].every(k=>Math.abs(area[k]-FRANKTOWN[k])<1e-7);
-}
 export function tigerUrl(layer,b){
   const geometry=[b.west,b.south,b.east,b.north].map(n=>n.toFixed(6)).join(',');
   const params={where:'1=1',geometry,geometryType:'esriGeometryEnvelope',inSR:'4326',outSR:'4326',spatialRel:'esriSpatialRelIntersects',outFields:'NAME,MTFCC',returnGeometry:'true',f:'json'};
@@ -33,16 +30,6 @@ export async function loadRoadData(area,fetcher=fetch,onProgress=()=>{}){
     const response=await fetcher(url,{signal:AbortSignal.timeout(timeout),credentials:'omit'});
     if(!response.ok)throw Error('Map service returned HTTP '+response.status+'.');
     return response.json();
-  }
-  // A real, dated, same-origin snapshot guarantees the first training area
-  // can load even when public mapping services are inaccessible.
-  if(isFranktownPreset(area)){
-    try{
-      const snapshot=await get('/data/franktown-tiger-roads.json',6000);
-      if(snapshot.source!=='tiger'||!isFranktownPreset(snapshot.area))throw Error('Unexpected map snapshot.');
-      const raw=tigerRoadData(snapshot.layers,snapshot.sourceDate);normalize(raw,bounds);
-      return raw;
-    }catch{onProgress('Saved preset unavailable; checking live road sources…');}
   }
   try{
     const raw=await get('https://overpass-api.de/api/interpreter?data='+encodeURIComponent(queryFor(bounds)));
