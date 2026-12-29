@@ -83,3 +83,52 @@ a:focus-visible{outline:3px solid var(--brand-accent);outline-offset:3px}
  .category-heading .category-close{font-size:.77rem;padding-inline:7px}
 }
 @media(max-width:350px){.tile{grid-template-columns:24px minmax(0,1fr);padding:9px 19px 9px 8px;gap:5px}.tile svg{width:24px;height:24px}.tile strong{font-size:.86rem}.category-heading h2{flex-basis:100%}}
+
+/* Compact FireOpsSim launchpad: remove redundant badges and action labels. */
+.hub-hero{min-height:174px;padding:23px 30px}
+.hub-hero h1{font-size:clamp(27px,3.4vw,40px);max-width:24ch;margin:7px 0 6px}
+.hub-hero p:not(.hub-eyebrow){font-size:.95rem}
+.launch-section{margin:17px 0 19px}
+.launch-section h2,#categories{margin-bottom:8px}
+.launch-grid{gap:9px}
+.launch-grid .launch-card,.launch-grid .launch-card:last-child{display:grid;grid-template-columns:38px minmax(0,1fr) 12px;grid-template-rows:auto auto;align-items:center;column-gap:9px;row-gap:3px;min-height:76px;padding:12px}
+.launch-grid .launch-card svg,.launch-grid .launch-card:last-child svg{grid-column:1;grid-row:1/3;align-self:center;width:36px;height:36px;padding:7px}
+.launch-grid .launch-card strong,.launch-grid .launch-card:last-child strong{grid-column:2;grid-row:1;font-size:1rem;align-self:end;line-height:1.2}
+.launch-grid .launch-card>span:not(.launch-arrow),.launch-grid .launch-card:last-child>span:not(.launch-arrow){grid-column:2;grid-row:2;color:var(--muted);font-size:.81rem;line-height:1.25;align-self:start}
+.launch-grid .launch-card span.launch-arrow,.launch-grid .launch-card:last-child span.launch-arrow{grid-column:3;grid-row:1/3;color:var(--brand-accent);font-size:1.35rem;font-weight:750;align-self:center;line-height:1}
+.hub-shortcuts{gap:6px 14px;margin-top:6px}
+.hub-shortcuts a{min-height:44px}
+.hub-category-hint{margin-bottom:9px}
+footer{margin-top:16px;padding-top:10px}
+@media(max-width:760px){
+ .hub-hero{min-height:122px;padding:15px 16px}
+ .hub-hero>div{max-width:88%}
+ .hub-hero h1{font-size:clamp(23px,6.1vw,31px);max-width:22ch;margin:5px 0 4px}
+ .hub-hero p:not(.hub-eyebrow){font-size:.82rem;line-height:1.35}
+ .hub-hero .hub-eyebrow{font-size:.62rem;letter-spacing:.045em}
+ .launch-section{margin:12px 0 13px}
+ .launch-section h2,#categories{font-size:1.15rem;margin-bottom:7px}
+ .launch-grid{grid-template-columns:1fr;gap:6px}
+ .launch-grid .launch-card,.launch-grid .launch-card:last-child{grid-column:auto;grid-template-columns:33px minmax(0,1fr) 12px;min-height:58px;padding:8px 10px;column-gap:9px;row-gap:2px}
+ .launch-grid .launch-card svg,.launch-grid .launch-card:last-child svg{width:32px;height:32px;padding:6px}
+ .launch-grid .launch-card strong,.launch-grid .launch-card:last-child strong{font-size:.98rem}
+ .launch-grid .launch-card>span:not(.launch-arrow),.launch-grid .launch-card:last-child>span:not(.launch-arrow){font-size:.79rem}
+ .hub-shortcuts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:7px}
+ .hub-shortcuts a{min-height:44px;padding:6px 8px;border:1px solid var(--line);border-radius:9px;background:white;font-size:.77rem;line-height:1.15;gap:5px}
+ .hub-shortcuts svg{width:19px;height:19px;padding:3px}
+ .hub-category-hint{margin:-4px 0 7px;font-size:.79rem}
+ .grid{gap:6px}
+ .tile{min-height:69px;padding:8px 19px 8px 8px;grid-template-columns:26px minmax(0,1fr);gap:3px 6px}
+ .tile svg{width:26px;height:26px;padding:5px}
+ .tile strong{font-size:.91rem;line-height:1.15}
+ .tile span{font-size:.75rem;line-height:1.25}
+ .tile::after{font-size:1.15rem;right:7px}
+ footer{font-size:.76rem;line-height:1.45}
+ footer a{padding:8px 0;min-height:36px}
+}
+@media(max-width:350px){
+ .hub-hero{padding:13px 12px}
+ .hub-hero h1{font-size:23px}
+ .hub-shortcuts a{padding:5px 6px;font-size:.72rem}
+ .tile strong{font-size:.83rem}
+}

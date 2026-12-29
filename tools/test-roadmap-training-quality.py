@@ -57,6 +57,10 @@ try:
             expect(page.locator('.hub-hero h1')).to_have_text('Fire Service Training & Learning Center')
             assert page.locator('.hub-photo').evaluate('(image)=>image.complete && image.naturalWidth>0')
             expect(page.locator('.launch-grid .launch-card')).to_have_count(3)
+            if width==390:
+                assert page.locator('.grid').evaluate('(el)=>el.getBoundingClientRect().bottom <= innerHeight'), 'All six category tiles should fit the first phone viewport.'
+            for launch_link in page.locator('.launch-card,.tile,.hub-shortcuts a').all():
+                assert launch_link.bounding_box()['height']>=44, 'Tap target must remain at least 44px tall.'
             expect(page.locator('.learning:visible')).to_have_count(0)
             expect(page.locator('.tile[aria-expanded="false"]')).to_have_count(6)
             for tile in page.locator('.tile').all():
