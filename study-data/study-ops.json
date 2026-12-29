@@ -1,1 +1,212 @@
-{"firefighter":{"label":"Working Firefighter","summary":"Refresh high-consequence fundamentals while broadening judgment, health practices and mentoring.","guide":[["Decision quality","Read smoke/fire/building/occupancy and communicate meaningful changes early."],["Coordination","Understand how attack, search, ventilation, water, ladders, RIT and command interact."],["Mayday","Practice emergency traffic, self-rescue and firefighter rescue before you need it."],["Health","Exposure reduction, sleep, cardiovascular fitness, heat/noise and behavioral health."],["Mentoring","Demonstrate, explain the standard, observe, give specific feedback and repeat."]],"cards":[["Good fireground observation?","Specific, relevant and timely information tied to location/change."],["Why rehearse Mayday skills?","Rare high-consequence tasks degrade without practice."],["Coordinated search?","Search priorities synchronized with fire conditions, suppression, ventilation, staffing and command."],["Experience in career development?","Relevant responsibility and demonstrated work, not simply years elapsed."],["What to study before promotion?","The next role's decisions, people responsibility, policies and communication—not only a test bank."]],"quiz":[["Newer member is correct but slow.",["Take over","Coach one or two efficiency points and repeat safely","Tell them speed is everything"],1,"Improve performance without abandoning fundamentals."],["Relevant experience means:",["Years alone","Demonstrated responsibilities/work over time","Number of certificates"],1,"USFA treats relevant experience as its own development pillar."]],"next":["Refresh one high-consequence skill monthly.","Take on a project or mentoring responsibility.","Review current FSRI/NIOSH material periodically."]},"driver":{"label":"Driver / Operator","summary":"Safe driving, strategic placement, pump systems, hydraulics, water supply, troubleshooting and communication.","guide":[["Driving/placement","Arrive safely and position for access, hose, water, aerials, hazards and later units."],["Pump systems","Know intake/discharge paths, gauges, governors/relief, primer and abnormal indications."],["Hydraulics","Nozzle pressure, friction loss, elevation, appliances, standpipes and master streams."],["Water supply","Hydrants, static/residual, LDH, drafting, tenders and relay concepts."],["Troubleshooting","Recognize weak supply, pressure changes, overheating and line/device changes."]],"cards":[["Operator's first job before math?","Get the apparatus and crew there safely and position for operations."],["Why watch residual pressure?","Its change while flowing helps judge how supply responds to demand."],["Practical cavitation meaning?","The pump is not receiving enough water for the demand."],["Why know actual hose/nozzle packages?","Real targets depend on department equipment and SOPs, not generic coefficients alone."],["Why mental math if calculators exist?","It provides a reasonableness check and backup."]],"quiz":[["Residual drops sharply as more lines open.",["Ignore it","Communicate and reassess demand/supply capacity","Increase every discharge"],1,"A large residual change is a water-supply clue."],["Correct pump math but poor placement equals:",["Complete performance","Only one part of operator performance","Automatic pass"],1,"Operator competence includes driving, placement, systems and communication."]],"next":["Build a department-specific pump card.","Run failure drills monthly.","Log drive and pump time."]}}
+{
+  "firefighter": {
+    "label": "Working Firefighter",
+    "summary": "Refresh high-consequence fundamentals while broadening judgment, health practices and mentoring.",
+    "guide": [
+      [
+        "Decision quality",
+        "Read smoke/fire/building/occupancy and communicate meaningful changes early."
+      ],
+      [
+        "Coordination",
+        "Understand how attack, search, ventilation, water, ladders, RIT and command interact."
+      ],
+      [
+        "Mayday",
+        "Practice emergency traffic, self-rescue and firefighter rescue before you need it."
+      ],
+      [
+        "Health",
+        "Exposure reduction, sleep, cardiovascular fitness, heat/noise and behavioral health."
+      ],
+      [
+        "Mentoring",
+        "Demonstrate, explain the standard, observe, give specific feedback and repeat."
+      ]
+    ],
+    "cards": [
+      [
+        "Good fireground observation?",
+        "Specific, relevant and timely information tied to location/change."
+      ],
+      [
+        "Why rehearse Mayday skills?",
+        "Rare high-consequence tasks degrade without practice."
+      ],
+      [
+        "Coordinated search?",
+        "Search priorities synchronized with fire conditions, suppression, ventilation, staffing and command."
+      ],
+      [
+        "Experience in career development?",
+        "Relevant responsibility and demonstrated work, not simply years elapsed."
+      ],
+      [
+        "What to study before promotion?",
+        "The next role's decisions, people responsibility, policies and communication—not only a test bank."
+      ]
+    ],
+    "quiz": [
+      [
+        "Newer member is correct but slow.",
+        [
+          "Take over",
+          "Coach one or two efficiency points and repeat safely",
+          "Tell them speed is everything"
+        ],
+        1,
+        "Improve performance without abandoning fundamentals."
+      ],
+      [
+        "Relevant experience means:",
+        [
+          "Years alone",
+          "Demonstrated responsibilities/work over time",
+          "Number of certificates"
+        ],
+        1,
+        "USFA treats relevant experience as its own development pillar."
+      ],
+      [
+        "A crew debrief includes conflicting accounts of a drill. What helps the discussion?",
+        [
+          "Separate each person's observation from interpretation and identify the missing information.",
+          "Choose the most senior person's account automatically.",
+          "Skip the timeline and focus only on the score."
+        ],
+        0,
+        "A debrief grounded in observed evidence supports better judgment and coordination."
+      ],
+      [
+        "A colleague needs practice with a new skill. Which mentoring plan gives useful evidence?",
+        [
+          "Send a reference link only.",
+          "Explain the objective, demonstrate it, observe the firefighter and agree on a repeat.",
+          "Record a pass before the practice begins."
+        ],
+        1,
+        "Effective mentoring combines explanation, demonstration, observation and specific feedback."
+      ],
+      [
+        "Which firefighter-development entry is most useful to review later?",
+        [
+          "A class title with no details.",
+          "An estimate of years on the job.",
+          "A record of the role, practice performed, evaluator feedback and follow-up."
+        ],
+        2,
+        "Development depends on demonstrated work and an accurate record, not attendance or time alone."
+      ]
+    ],
+    "next": [
+      "Refresh one high-consequence skill monthly.",
+      "Take on a project or mentoring responsibility.",
+      "Review current FSRI/NIOSH material periodically."
+    ]
+  },
+  "driver": {
+    "label": "Driver / Operator",
+    "summary": "Safe driving, strategic placement, pump systems, hydraulics, water supply, troubleshooting and communication.",
+    "guide": [
+      [
+        "Driving/placement",
+        "Arrive safely and position for access, hose, water, aerials, hazards and later units."
+      ],
+      [
+        "Pump systems",
+        "Know intake/discharge paths, gauges, governors/relief, primer and abnormal indications."
+      ],
+      [
+        "Hydraulics",
+        "Nozzle pressure, friction loss, elevation, appliances, standpipes and master streams."
+      ],
+      [
+        "Water supply",
+        "Hydrants, static/residual, LDH, drafting, tenders and relay concepts."
+      ],
+      [
+        "Troubleshooting",
+        "Recognize weak supply, pressure changes, overheating and line/device changes."
+      ]
+    ],
+    "cards": [
+      [
+        "Operator's first job before math?",
+        "Get the apparatus and crew there safely and position for operations."
+      ],
+      [
+        "Why watch residual pressure?",
+        "Its change while flowing helps judge how supply responds to demand."
+      ],
+      [
+        "Practical cavitation meaning?",
+        "The pump is not receiving enough water for the demand."
+      ],
+      [
+        "Why know actual hose/nozzle packages?",
+        "Real targets depend on department equipment and SOPs, not generic coefficients alone."
+      ],
+      [
+        "Why mental math if calculators exist?",
+        "It provides a reasonableness check and backup."
+      ]
+    ],
+    "quiz": [
+      [
+        "Residual drops sharply as more lines open.",
+        [
+          "Ignore it",
+          "Communicate and reassess demand/supply capacity",
+          "Increase every discharge"
+        ],
+        1,
+        "A large residual change is a water-supply clue."
+      ],
+      [
+        "Correct pump math but poor placement equals:",
+        [
+          "Complete performance",
+          "Only one part of operator performance",
+          "Automatic pass"
+        ],
+        1,
+        "Operator competence includes driving, placement, systems and communication."
+      ],
+      [
+        "In a classroom calculation, you change only the hose length. Which part of the model should you compare?",
+        [
+          "Total friction loss.",
+          "The original nozzle type.",
+          "The color of the diagram."
+        ],
+        0,
+        "Comparing one input at a time reveals how that variable affects the training calculation."
+      ],
+      [
+        "Which item would you verify before relying on an example pump worksheet for a supervised apparatus drill?",
+        [
+          "Whether another student got the same answer.",
+          "Whether input units, approved charts and apparatus-specific assumptions match the exercise.",
+          "Whether the worksheet has a professional-looking cover."
+        ],
+        1,
+        "A calculation cannot establish equipment performance without correct inputs and approved references."
+      ],
+      [
+        "An operator describes a numerical result but cannot explain the intake/discharge path. What would strengthen the next lesson?",
+        [
+          "A faster arithmetic quiz.",
+          "A more difficult score target.",
+          "Trace the path on the approved diagram and explain which readings belong to each part."
+        ],
+        2,
+        "System understanding complements the arithmetic and supports meaningful troubleshooting."
+      ]
+    ],
+    "next": [
+      "Build a department-specific pump card.",
+      "Run failure drills monthly.",
+      "Log drive and pump time."
+    ]
+  }
+}

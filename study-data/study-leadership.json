@@ -1,1 +1,212 @@
-{"officer":{"label":"Company Officer / Acting Officer","summary":"Manage the whole problem: size-up, strategy, crew deployment, risk, communication, accountability and development.","guide":[["Size-up","Occupancy, construction, conditions, life hazard, access, resources, water and initial assignments."],["Coordination","Match tasks to strategy and monitor how actions affect one another."],["Leadership","Set expectations, coach, document appropriately and develop members."],["Risk/accountability","Crew location/function, changing conditions, PAR, rehab and Mayday response."],["Development","Balance training, education, relevant experience and continuing education."]],"cards":[["What changes as officer?","You own crew safety, communication, coordination, development and decision consequences."],["Useful initial size-up?","Concise building/occupancy, conditions, life hazard, actions, needs and command."],["When should strategy change?","When risk/benefit, conditions, resources or progress no longer support it."],["Strong assignment?","Clear task, location, objective and communication path."],["USFA development pillars?","Training, academic education, relevant experience and continuing education."]],"quiz":[["Crew finishes assignment as conditions change.",["Wait silently","Reassess, communicate progress/needs and align next action with strategy","Freelance"],1,"Officers continuously reassess and coordinate."],["Promotional plan built only on certs is incomplete because:",["Certs never matter","Education, experience and CE also matter","Only seniority matters"],1,"Current USFA development guidance integrates all four pillars."]],"next":["Run tabletop size-ups with another officer.","Lead a drill tied to a real gap.","Build a 90-day officer plan."]},"instructor":{"label":"Instructor / Training Role","summary":"Teach for job transfer: observable objectives, correct demonstration, repetitions, decision practice, evaluation and training safety.","guide":[["Objectives","Describe observable learner behavior, conditions and performance."],["Skill teaching","Explain, demonstrate, guide practice, allow repetitions, give feedback and re-test."],["Scenarios","Reveal information when learners take actions; allow safe mistakes and debrief reasoning."],["Evaluation","Use clear criteria and separate safety-critical failures from coaching points."],["Safety/documentation","Risk controls, rehab/emergency plan, attendance, remediation and lessons learned."]],"cards":[["Measurable objective?","An observable learner action rather than a vague word like understand."],["Progressive disclosure?","Information appears after the learner takes an appropriate action to discover it."],["Why allow wrong decisions in training?","Safe failure plus debrief can expose reasoning gaps."],["Strong debrief question?","What were you seeing, what did it mean, and what would make you change the plan?"],["Best skill feedback?","Specific observation, standard/impact and another corrected repetition."]],"quiz":[["Scenario gives hidden fire location automatically.",["More realistic","Removes a discovery/decision opportunity","Always required"],1,"Decision training is stronger when learners gather information."],["Unsafe training condition appears.",["Continue for schedule","Pause/stop and correct it","Document later only"],1,"Training objectives never override immediate safety controls."]],"next":["Convert one lecture into a decision/hands-on exercise.","Build a progressive-disclosure scenario.","Use the fire sim for tabletop debrief."]}}
+{
+  "officer": {
+    "label": "Company Officer / Acting Officer",
+    "summary": "Manage the whole problem: size-up, strategy, crew deployment, risk, communication, accountability and development.",
+    "guide": [
+      [
+        "Size-up",
+        "Occupancy, construction, conditions, life hazard, access, resources, water and initial assignments."
+      ],
+      [
+        "Coordination",
+        "Match tasks to strategy and monitor how actions affect one another."
+      ],
+      [
+        "Leadership",
+        "Set expectations, coach, document appropriately and develop members."
+      ],
+      [
+        "Risk/accountability",
+        "Crew location/function, changing conditions, PAR, rehab and Mayday response."
+      ],
+      [
+        "Development",
+        "Balance training, education, relevant experience and continuing education."
+      ]
+    ],
+    "cards": [
+      [
+        "What changes as officer?",
+        "You own crew safety, communication, coordination, development and decision consequences."
+      ],
+      [
+        "Useful initial size-up?",
+        "Concise building/occupancy, conditions, life hazard, actions, needs and command."
+      ],
+      [
+        "When should strategy change?",
+        "When risk/benefit, conditions, resources or progress no longer support it."
+      ],
+      [
+        "Strong assignment?",
+        "Clear task, location, objective and communication path."
+      ],
+      [
+        "USFA development pillars?",
+        "Training, academic education, relevant experience and continuing education."
+      ]
+    ],
+    "quiz": [
+      [
+        "Crew finishes assignment as conditions change.",
+        [
+          "Wait silently",
+          "Reassess, communicate progress/needs and align next action with strategy",
+          "Freelance"
+        ],
+        1,
+        "Officers continuously reassess and coordinate."
+      ],
+      [
+        "Promotional plan built only on certs is incomplete because:",
+        [
+          "Certs never matter",
+          "Education, experience and CE also matter",
+          "Only seniority matters"
+        ],
+        1,
+        "Current USFA development guidance integrates all four pillars."
+      ],
+      [
+        "A crew tabletop report mixes visible conditions with assumptions. Which coaching prompt supports better decision-making?",
+        [
+          "Ask what was observed, what was inferred and what would confirm the inference.",
+          "Ask the learner to add more radio jargon.",
+          "Ask them to guess the final outcome."
+        ],
+        0,
+        "A useful report separates what is known from what still requires confirmation."
+      ],
+      [
+        "Which evaluation note supports a follow-up training assignment?",
+        [
+          "Good job.",
+          "A specific observed behavior, the expected performance and the next practice step.",
+          "Attended class, therefore qualified."
+        ],
+        1,
+        "Observable feedback is actionable; attendance alone does not establish competency."
+      ],
+      [
+        "Two members demonstrate different strengths in a crew exercise. What is a constructive debrief?",
+        [
+          "Rank the members without discussing their actions.",
+          "Give everyone the same generic feedback.",
+          "Identify the team's objective, each observed contribution and a shared improvement to practice."
+        ],
+        2,
+        "Crew development combines clear expectations, specific observations and a repeatable improvement."
+      ]
+    ],
+    "next": [
+      "Run tabletop size-ups with another officer.",
+      "Lead a drill tied to a real gap.",
+      "Build a 90-day officer plan."
+    ]
+  },
+  "instructor": {
+    "label": "Instructor / Training Role",
+    "summary": "Teach for job transfer: observable objectives, correct demonstration, repetitions, decision practice, evaluation and training safety.",
+    "guide": [
+      [
+        "Objectives",
+        "Describe observable learner behavior, conditions and performance."
+      ],
+      [
+        "Skill teaching",
+        "Explain, demonstrate, guide practice, allow repetitions, give feedback and re-test."
+      ],
+      [
+        "Scenarios",
+        "Reveal information when learners take actions; allow safe mistakes and debrief reasoning."
+      ],
+      [
+        "Evaluation",
+        "Use clear criteria and separate safety-critical failures from coaching points."
+      ],
+      [
+        "Safety/documentation",
+        "Risk controls, rehab/emergency plan, attendance, remediation and lessons learned."
+      ]
+    ],
+    "cards": [
+      [
+        "Measurable objective?",
+        "An observable learner action rather than a vague word like understand."
+      ],
+      [
+        "Progressive disclosure?",
+        "Information appears after the learner takes an appropriate action to discover it."
+      ],
+      [
+        "Why allow wrong decisions in training?",
+        "Safe failure plus debrief can expose reasoning gaps."
+      ],
+      [
+        "Strong debrief question?",
+        "What were you seeing, what did it mean, and what would make you change the plan?"
+      ],
+      [
+        "Best skill feedback?",
+        "Specific observation, standard/impact and another corrected repetition."
+      ]
+    ],
+    "quiz": [
+      [
+        "Scenario gives hidden fire location automatically.",
+        [
+          "More realistic",
+          "Removes a discovery/decision opportunity",
+          "Always required"
+        ],
+        1,
+        "Decision training is stronger when learners gather information."
+      ],
+      [
+        "Unsafe training condition appears.",
+        [
+          "Continue for schedule",
+          "Pause/stop and correct it",
+          "Document later only"
+        ],
+        1,
+        "Training objectives never override immediate safety controls."
+      ],
+      [
+        "Which objective is easiest for an evaluator to observe in a classroom exercise?",
+        [
+          "Learner will identify three stated errors on the provided fictional report.",
+          "Learner will understand everything about reports.",
+          "Learner will enjoy the class."
+        ],
+        0,
+        "An observable behavior makes evaluation possible; conditions and criteria should be explicit."
+      ],
+      [
+        "A learner completes a skill incorrectly in a safe practice setting. Which response supports learning?",
+        [
+          "Record the final score only.",
+          "Give specific feedback, demonstrate using the approved procedure and provide a repeat.",
+          "Skip feedback and move to another topic."
+        ],
+        1,
+        "Practice with feedback and a fresh attempt creates evidence of improvement."
+      ],
+      [
+        "A lesson objective requires an evaluation. Which record best distinguishes teaching from qualification?",
+        [
+          "A participation mark treated as a pass.",
+          "A list of topics with no learner observation.",
+          "Observed performance, evaluation criteria, evaluator feedback and any needed remediation."
+        ],
+        2,
+        "Record what was observed against defined criteria; formal approval belongs to the authorized process."
+      ]
+    ],
+    "next": [
+      "Convert one lecture into a decision/hands-on exercise.",
+      "Build a progressive-disclosure scenario.",
+      "Use the fire sim for tabletop debrief."
+    ]
+  }
+}
