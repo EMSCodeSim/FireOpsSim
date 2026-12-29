@@ -90,7 +90,7 @@ try:
             expect(page.locator("#lat")).to_have_value("39.39")
             expect(page.locator("#guided-study")).to_be_visible()
             if width<=600:
-                page.wait_for_function("document.getElementById('road-map').getBoundingClientRect().top < 200")
+                page.wait_for_function("(()=>{const y=document.getElementById('road-map').getBoundingClientRect().top;return y>=0&&y<200})()")
                 assert page.evaluate("document.getElementById('road-map').compareDocumentPosition(document.getElementById('guided-study')) & Node.DOCUMENT_POSITION_FOLLOWING")
                 assert page.locator("#map").bounding_box()["y"]>=0
             page.locator("#setup > summary").click()
@@ -176,7 +176,7 @@ try:
             expect(page.locator("#road-map")).to_be_visible()
             expect(page.locator("#quiz-header")).to_be_visible()
             if width<=600:
-                page.wait_for_function("document.getElementById('road-map').getBoundingClientRect().top < 200")
+                page.wait_for_function("(()=>{const y=document.getElementById('road-map').getBoundingClientRect().top;return y>=0&&y<200})()")
                 assert page.locator("#road-map").bounding_box()["y"]>=0
                 # Four answer choices should fit on a normal portrait phone without
                 # needing to scroll past the map.
