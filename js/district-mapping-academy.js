@@ -14,9 +14,9 @@ const mobileLayout=matchMedia('(max-width:600px)');
 function arrangeStudyLayout(){
   const guide=$('guided-study'),builder=$('builder'),map=$('road-map'),afterMap=$('context-note');
   if(mobileLayout.matches){
-    afterMap.after(guide);guide.after(builder);
+    $('map-attribution').after($('data-note'));afterMap.after(guide);guide.after(builder);
   }else{
-    $('start-panel').before(guide);$('map-instructions').closest('.dm-map-head').before(builder);
+    $('district').after($('data-note'));$('start-panel').before(guide);$('map-instructions').closest('.dm-map-head').before(builder);
   }
 }
 mobileLayout.addEventListener('change',arrangeStudyLayout);arrangeStudyLayout();
