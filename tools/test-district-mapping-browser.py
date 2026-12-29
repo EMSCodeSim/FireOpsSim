@@ -20,24 +20,22 @@ try:
     time.sleep(.5)
     with sync_playwright() as p:
         browser = p.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH") or None, args=["--no-sandbox"])
-        for width, configured in [(1440, False), (390, False), (320, False), (390, True)]:
+        for width in (1440,390,320):
             page = browser.new_page(viewport={"width": width, "height": 900})
             fail = [False]
             tiger_available = [False]
             census_fixture=json.loads((ROOT/"data/franktown-tiger-roads.json").read_text())
-            imagery_requests = []
+            google_map_requests = []
             context_requests = []
             def route(r):
-                if configured and r.request.url == BASE+"/js/district-mapping-imagery-config.js":
-                    r.fulfill(content_type="text/javascript", body='export const embedKey="fixture-only-not-a-real-key";')
-                elif r.request.url == BASE+"/district-location":
+                if r.request.url == BASE+"/district-location":
                     assert r.request.method == "POST"
                     assert r.request.post_data_json == {"kind":"address","query":"123 Fixture St, Test City, CO","state":"08"}
                     r.fulfill(content_type="application/json", body=json.dumps({"entries":[{"name":"123 Fixture St, Test City, CO","lat":39.39,"lon":-104.74}]}))
                 elif r.request.url.startswith(BASE): r.continue_()
-                elif r.request.url.startswith("https://www.google.com/maps/embed/v1/"):
-                    imagery_requests.append(r.request.url)
-                    r.fulfill(content_type="text/html", body="<h1>Offline imagery fixture</h1>")
+                elif "google.com/maps" in r.request.url:
+                    google_map_requests.append(r.request.url)
+                    r.abort()
                 elif r.request.url.startswith("https://overpass-api.de/api/interpreter"):
                     # Context requests have twice the training area width; return a road outside the 6km assessment area.
                     import re
@@ -75,7 +73,8 @@ try:
             page.goto(BASE + "/district-mapping-academy.html")
             expect(page.locator("#roadmap-training-return")).to_be_hidden()
             assert page.locator("#lat").input_value()=="" and page.locator("#lon").input_value()==""
-            expect(page.locator("#setup-satellite")).to_have_attribute("aria-disabled","true")
+            expect(page.locator("#load")).to_be_disabled()
+            assert not page.locator("#map-options").evaluate("(e)=>e.open")
             assert "Franktown" not in page.locator("#setup").inner_text()
             page.locator("#location-query").fill("123 Fixture St, Test City, CO")
             page.locator("#location-state").select_option("08")
@@ -86,8 +85,6 @@ try:
             expect(page.locator("#lat")).to_have_value("39.39")
             expect(page.locator("#guided-study")).to_be_visible()
             page.locator("#setup > summary").click()
-            setup_sat = parse_qs(urlparse(page.locator("#setup-satellite").get_attribute("href")).query)
-            assert setup_sat["basemap"] == ["satellite"] and setup_sat["center"] == ["39.390000,-104.740000"]
             # One-shot GPS: denied access must preserve the selected center,
             # then browser-provided coordinates auto-load without manual entry.
             page.evaluate("""()=>Object.defineProperty(navigator,'geolocation',{configurable:true,value:{getCurrentPosition(ok,fail){fail({code:1})}}})""")
@@ -104,6 +101,8 @@ try:
             expect(page.locator("#lon")).to_have_value("-104.7501")
             assert page.evaluate("JSON.parse(localStorage.getItem('fos-district-map-v1')).area.lat") == 39.3901
             page.locator("#setup > summary").click()
+            if not page.locator("#map-options").evaluate("(e)=>e.open"):
+                page.locator("#map-options > summary").click()
             if not page.locator("#advanced-area").evaluate("(e)=>e.open"):
                 page.locator("#advanced-area summary").click()
             page.locator("#area-name").fill("Fixture district")
@@ -113,7 +112,7 @@ try:
             page.locator("#load").click()
             expect(page.locator("#district")).to_contain_text("Fixture district")
             expect(page.locator("#street-list button")).to_have_count(5)
-            if width in (1440,390) and not configured:
+            if width in (1440,390):
                 expect(page.locator("#guide-summary")).to_contain_text("Study the streets")
                 page.locator("#guide-start").click()
                 expect(page.locator("#guide-tour")).to_be_visible()
@@ -157,35 +156,13 @@ try:
             page.locator("#zoom-in").click()
             assert page.locator("#map").evaluate("(c)=>c.width>0&&c.height>0")
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
-            assert not imagery_requests
             assert "Test Elm" in page.evaluate("window.mapLabels")
-            if configured:
-                expect(page.locator("#satellite-view")).to_be_visible()
-                page.locator("#satellite-view").click()
-                expect(page.locator("#imagery-frame-container")).to_be_visible()
-                expect(page.frame_locator("#imagery-frame").locator("h1")).to_have_text("Offline imagery fixture")
-                assert parse_qs(urlparse(imagery_requests[-1]).query)["maptype"] == ["satellite"]
-                page.locator("#street-view").click()
-                expect(page.locator("#imagery-frame")).to_have_attribute("title","Street View — Test Elm")
-                expect(page.frame_locator("#imagery-frame").locator("h1")).to_have_text("Offline imagery fixture")
-                assert "/streetview" in page.locator("#imagery-frame").get_attribute("src")
-                page.locator("#road-view").click()
-                expect(page.locator("#imagery-frame-container")).to_be_hidden()
-                assert page.locator("#imagery-frame").get_attribute("src") is None
-                page.locator("#satellite-view").click()
-                expect(page.locator("#imagery-frame-container")).to_be_visible()
-            else:
-                expect(page.locator("#satellite-link")).to_be_visible()
-                sat = parse_qs(urlparse(page.locator("#satellite-link").get_attribute("href")).query)
-                street = parse_qs(urlparse(page.locator("#street-link").get_attribute("href")).query)
-                assert sat["basemap"] == ["satellite"] and street["map_action"] == ["pano"]
-                assert sat["center"] == street["viewpoint"]
-                assert sat["center"][0].startswith("39.380000,")
-                assert page.locator("#satellite-link").get_attribute("target") == "_blank"
-                assert page.locator("#imagery-frame").get_attribute("src") is None
+            expect(page.locator("#selected-street-status")).to_have_text("Selected: Test Elm")
+            for selector in ["#setup-satellite","#setup-street","#imagery-tools","#imagery-frame","#satellite-view","#street-view"]:
+                expect(page.locator(selector)).to_have_count(0)
+            assert not google_map_requests
             page.locator("#practice").click()
-            expect(page.locator("#imagery-tools")).to_be_hidden()
-            assert page.locator("#imagery-frame").get_attribute("src") is None
+            expect(page.locator("#selected-street-status")).to_be_hidden()
             page.locator("#start").click()
             expect(page.locator("#road-map")).to_be_visible()
             expect(page.locator("#quiz-header")).to_be_visible()
@@ -224,7 +201,7 @@ try:
                 page.locator("#next").click()
             expect(page.locator("#results")).to_be_visible()
             expect(page.locator("#review .dm-review")).to_have_count(5)
-            if width==1440 and not configured:
+            if width==1440:
                 if page.locator("#practice-missed").is_visible():
                     page.locator("#practice-missed").click()
                     expect(page.locator("#quiz-header")).to_be_visible()
@@ -275,6 +252,7 @@ try:
             page.locator("#return-learn").click()
             page.reload()
             expect(page.locator("#street-list button")).to_have_count(5)
+            page.locator("#builder-tools > summary").click()
             page.locator("#draw-boundary").click()
             page.locator("#save-edit").click()
             expect(page.locator("#builder-status")).to_contain_text("3–100")
@@ -291,6 +269,8 @@ try:
             page.reload()
             expect(page.locator("#profile-summary")).to_contain_text("Custom boundary")
             expect(page.locator("#street-list button")).to_have_count(2)
+            if not page.locator("#builder-tools").evaluate("(e)=>e.open"):
+                page.locator("#builder-tools > summary").click()
             page.locator("#reset-boundary").click()
             expect(page.locator("#street-list button")).to_have_count(5)
             for i in range(4):
@@ -315,6 +295,8 @@ try:
                 page.locator("#next").click()
             expect(page.locator("#review .dm-review")).to_have_count(4)
             page.locator("#return-learn").click()
+            if not page.locator("#landmark-panel").evaluate("(e)=>e.open"):
+                page.locator("#landmark-panel > summary").click()
             page.locator("#landmark-list button[aria-label='Remove Fixture station 1']").click()
             expect(page.locator("#landmark-list .dm-landmark-row")).to_have_count(3)
             if width==1440:
@@ -342,12 +324,16 @@ try:
             page.locator("#learn").click()
             fail[0] = True
             page.locator("#setup > summary").click()
+            if not page.locator("#map-options").evaluate("(e)=>e.open"):
+                page.locator("#map-options > summary").click()
             page.locator("#load").click()
             expect(page.locator("#status")).to_contain_text("Unable to load map")
             expect(page.locator("#street-list button")).to_have_count(5)
             page.locator("#clear").click()
             expect(page.locator("#work")).to_be_hidden()
             tiger_available[0] = True
+            if not page.locator("#map-options").evaluate("(e)=>e.open"):
+                page.locator("#map-options > summary").click()
             if not page.locator("#advanced-area").evaluate("(e)=>e.open"):
                 page.locator("#advanced-area summary").click()
             page.locator("#area-name").fill("Census fixture district")
@@ -380,11 +366,12 @@ try:
             expect(page.locator("#response-review .dm-review")).to_have_count(10)
             page.locator("#response-learn").click()
             expect(page.locator("#builder")).to_be_visible()
-            if width in (1440,390) and not configured:
+            if width in (1440,390):
                 # Saved map and three map-tap flows, including no target reveal in Test.
                 page.locator("#save-district").click()
                 expect(page.locator("#save-district-status")).to_contain_text("snapshot saved")
                 page.locator("#setup > summary").click()
+                page.locator("#saved-district-list > summary").click()
                 expect(page.locator("#saved-districts .dm-saved-row")).to_have_count(1)
                 page.once("dialog",lambda d:d.accept())
                 page.locator("#saved-districts .dm-saved-row button").first.click()
@@ -473,9 +460,10 @@ try:
                 page.locator("#response-retry").click()
                 expect(page.locator("#response-setup")).to_be_visible()
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+            assert not google_map_requests
             assert not errors, errors
             page.close()
-            print(f"{width}px (embed configured={configured}): imagery, learn, practice, test, timeout, cache, error fallback, virtual response, GPS permission / auto-load, Roadmap hub selection and layout passed")
+            print(f"{width}px: map-only UI, learn, practice, test, timeout, cache, error fallback, virtual response, GPS permission / auto-load, Roadmap hub selection and layout passed")
         browser.close()
 finally:
     server.terminate()

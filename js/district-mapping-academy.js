@@ -1,17 +1,15 @@
 import {boundsFor,queryFor,normalize,questionsFor,score} from './district-mapping-core.js';
-import {imageryPoint,imageryUrls} from './district-mapping-imagery.js';
 import {loadRoadData,loadSurroundingRoadData} from './district-mapping-sources.js';
 import {TYPES,inside,validateBoundary,roadsWithin,streetsFor,validateProfile,districtQuestions,profileKey} from './district-mapping-builder.js';
 import {STATE_OPTIONS,requestLocation} from './district-mapping-location.js';
 import {responseNetwork,responseScenarios,validateStreetSequence} from './district-mapping-response.js';
 import {deviceLocation} from './district-mapping-gps.js';
 import {DEFAULT_SETTINGS,validateSettings,trainingQuestions,recallAnswer,districtPackage,validatePackage,reportText,MAX_PACKAGE,nearestStreetAt,distanceMeters,DISPATCH_TOLERANCE} from './district-mapping-training.js';
-import {embedKey} from './district-mapping-imagery-config.js';
 const $=id=>document.getElementById(id), show=(id,value)=>{$(id).hidden=!value;};
 show('roadmap-training-return',new URLSearchParams(location.search).get('source')==='roadmap');
 const CACHE='fos-district-map-v1', MAX_SIZE=4_000_000;
 let district=null, mode='learn', phase='idle', questions=[], answers=[], index=0, deadline=0, timerId, selected=null, busy=false;
-let view={x:0,y:0,zoom:1}, pointer=null, imageryMode='road', edit=null, selectedMark=null, locationBusy=false,gpsPending=false;
+let view={x:0,y:0,zoom:1}, pointer=null, edit=null, selectedMark=null, locationBusy=false,gpsPending=false;
 let responseNet=null,responseItems=[],responseIndex=0,responseAnswers=[],responseStarted=0,responseRevealed=false,routeSequence=[],responseMethod='sequence',traineeRoute=null;
 const PROFILES='fos-district-profiles-v2', SETTINGS='fos-district-exam-settings-v1';
 let settings={...DEFAULT_SETTINGS},sessionSettings={...DEFAULT_SETTINGS},sessionStarted=0,revealLocation=false,typedAnswers=[],missed=[],lastReport=null;
@@ -100,7 +98,7 @@ function renderGuide(){
   const progress=guideProgress(),lessons=guideLessons(),available=lessons.filter(x=>x.available),next=available.find(x=>!progress[x.id]),done=available.filter(x=>progress[x.id]).length;
   $('guide-summary').textContent=available.length?done+' of '+available.length+' lessons completed'+(next?' · Up next: '+next.title:' · Study plan complete'):'No eligible lessons. Choose a larger map area.';
   $('guide-start').textContent=next?'Start '+next.title.toLowerCase():available.length?'Start a new study cycle':'No lessons available';
-  $('guide-start').disabled=!available.length;
+  $('guide-start').disabled=!available.length;$('guide-completion-bar').style.width=(available.length?Math.round(done/available.length*100):0)+'%';
   const list=$('guide-lessons');list.replaceChildren();
   for(const lesson of lessons){const li=document.createElement('li'),title=document.createElement('strong'),detail=document.createElement('span');
     const state=!lesson.available?'skip':progress[lesson.id]?'done':lesson.id===next?.id?'current':'pending';li.dataset.state=state;
@@ -113,7 +111,7 @@ function renderTour(){
   const street=guideTour[guideIndex];selected=street.key;selectedMark=null;
   $('guide-tour-progress').textContent='Street '+(guideIndex+1)+' of '+guideTour.length;
   $('guide-tour-title').textContent=street.label;$('guide-tour-next').textContent=guideIndex+1===guideTour.length?'Complete street study':'Next street';
-  configureImagery('road');focusStreet(street.key);$('guide-tour').scrollIntoView({block:'start'});
+  updateMapSelection();focusStreet(street.key);$('guide-tour').scrollIntoView({block:'start'});
 }
 function startGuided(){
   if(!district||busy||locationBusy||gpsPending||edit||phase==='playing')return;
@@ -154,48 +152,23 @@ function formArea(){
   const area={name,lat:$('lat').valueAsNumber,lon:$('lon').valueAsNumber,km:$('km').valueAsNumber};
   boundsFor(area);return area;
 }
-function setLink(id,url){
-  const el=$(id);
-  if(url){el.href=url;el.removeAttribute('aria-disabled');el.removeAttribute('tabindex');}
-  else{el.removeAttribute('href');el.setAttribute('aria-disabled','true');el.tabIndex=-1;}
+function updateSetupControls(){
+  let valid=false;try{formArea();valid=true;}catch{}
+  $('load').disabled=busy||!valid;
 }
-function updateSetupImagery(){
-  let urls=null;
-  try{urls=imageryUrls(imageryPoint(formArea()));}catch{}
-  setLink('setup-satellite',urls?.satellite);setLink('setup-street',urls?.street);$('load').disabled=busy||!urls;
+function fill(area){$('area-name').value=area.name;$('lat').value=area.lat;$('lon').value=area.lon;$('km').value=area.km;updateSetupControls();}
+$('area-form').addEventListener('input',updateSetupControls);
+updateSetupControls();
+function updateMapSelection(){
+  show('map-tools',mode==='learn'||mode==='response');
+  const mark=mode==='learn'&&district?.profile.landmarks.find(m=>m.id===selectedMark);
+  const street=mode==='learn'&&district?.streets.find(s=>s.key===selected);
+  const label=mark?.name||street?.label;
+  show('selected-street-status',!!label&&!guideTour.length&&!edit);
+  $('selected-street-status').textContent=label?'Selected: '+label:'';
+  if(mark)focusPoint(mark);else if(street)focusStreet(street.key);else draw();
 }
-function fill(area){$('area-name').value=area.name;$('lat').value=area.lat;$('lon').value=area.lon;$('km').value=area.km;updateSetupImagery();}
-$('area-form').addEventListener('input',updateSetupImagery);
-updateSetupImagery();
-function configureImagery(next='road'){
-  imageryMode=mode==='learn'&&embedKey?next:'road';
-  const isLearn=mode==='learn', embedded=isLearn&&imageryMode!=='road';
-  show('imagery-tools',isLearn&&!edit);show('road-map',!embedded);show('imagery-frame-container',embedded);show('map-tools',(isLearn||mode==='response')&&!embedded);
-  show('map-instructions',!embedded);
-  show('satellite-view',!!embedKey);show('street-view',!!embedKey);
-  show('satellite-link',!embedKey);show('street-link',!embedKey);
-  for(const [id,value] of [['road-view','road'],['satellite-view','satellite'],['street-view','street']])$(id).setAttribute('aria-pressed',String(imageryMode===value));
-  if(!isLearn||!district){$('imagery-frame').removeAttribute('src');return;}
-  const mark=district.profile.landmarks.find(m=>m.id===selectedMark);
-  const point=mark?{lat:mark.lat,lon:mark.lon,zoom:17}:imageryPoint(district.area,district.roads,selected),urls=imageryUrls(point,embedKey);
-  const selectedName=mark?.name||district.streets.find(street=>street.key===selected)?.label;
-  setLink('satellite-link',urls.satellite);setLink('street-link',urls.street);
-  $('imagery-note').textContent=(selectedName?'Selected: '+selectedName+'. ':'Showing the training area center. ')+(embedKey?'Choose an imagery view.':'Google Maps imagery opens in a new tab; no API key required.');
-  if(embedded){
-    const street=imageryMode==='street', title=street?'Street View':'Satellite View';
-    const src=street?urls.embedStreet:urls.embedSatellite;
-    if($('imagery-frame').getAttribute('src')!==src)$('imagery-frame').setAttribute('src',src);
-    $('imagery-frame').title=title+' — '+(selectedName||district.area.name);
-    setLink('imagery-external',street?urls.street:urls.satellite);
-  }else{
-    $('imagery-frame').removeAttribute('src');setLink('imagery-external',null);
-    if(mark)focusPoint(mark);else if(selected)focusStreet(selected);else draw();
-  }
-}
-$('road-view').onclick=()=>configureImagery('road');
-$('satellite-view').onclick=()=>configureImagery('satellite');
-$('street-view').onclick=()=>configureImagery('street');
-function setBusy(value){busy=value;for(const id of ['load','clear','import','export-query','use-gps','import-package']) $(id).disabled=value||(id==='use-gps'&&locationBusy);if(!value)updateSetupImagery();}
+function setBusy(value){busy=value;for(const id of ['load','clear','import','export-query','use-gps','import-package']) $(id).disabled=value||(id==='use-gps'&&locationBusy);if(!value)updateSetupControls();}
 function savedProfiles(){try{return JSON.parse(localStorage.getItem(PROFILES)||'{}')||{};}catch{return {};}}
 function loadProfile(area,bounds){try{return validateProfile(savedProfiles()[profileKey(area)],bounds);}catch{return {polygon:[],landmarks:[]};}}
 function persistProfile(){
@@ -225,16 +198,16 @@ async function load(){
   let area;try{area=formArea();}catch(error){status(error.message,true);return;}
   setBusy(true);status('Loading district road geometry…');
   try{
-    const raw=await loadRoadData(area,fetch,status);status('Your district is ready. Start the guided study plan.');
+    const raw=await loadRoadData(area,fetch,status);status('Your district is ready. Start studying.');
     setDistrict(area,raw);return true;
-  }catch(error){status('Unable to load map: '+error.message+' Try again later, reduce the area, or import a saved Overpass JSON file. Any previous map remains available.',true);return false;}
+  }catch(error){$('setup').open=true;$('map-options').open=true;status('Unable to load map: '+error.message+' Try again later, reduce the area, or import a saved Overpass JSON file. Any previous map remains available.',true);return false;}
   finally{setBusy(false);}
 }
 $('area-form').addEventListener('submit',e=>{e.preventDefault();load();});
 $('clear').onclick=()=>{
   if(phase==='playing'||edit)return;
   try{localStorage.removeItem(CACHE);}catch{}
-  district=null;$('area-name').value='';$('lat').value='';$('lon').value='';updateSetupImagery();$('imagery-frame').removeAttribute('src');show('work',false);$('setup').open=true;status('Saved map cleared.');
+  district=null;$('area-name').value='';$('lat').value='';$('lon').value='';updateSetupControls();show('work',false);$('setup').open=true;status('Saved map cleared.');
 };
 $('export-query').onclick=()=>{try{const query=queryFor(boundsFor(formArea()));window.open('https://overpass-turbo.eu/?Q='+encodeURIComponent(query),'_blank','noopener,noreferrer');}catch(error){status(error.message,true);}};
 $('import').onchange=async e=>{
@@ -359,7 +332,7 @@ function draw(){
 }
 function zoom(factor){if(!canExploreMap())return;const old=view.zoom;view.zoom=Math.min(12,Math.max(mapQuestion()?0.4:1,old*factor));view.x*=view.zoom/old;view.y*=view.zoom/old;draw();}
 $('focus-target').onclick=()=>{if(streetQuestion())focusStreet(questions[index].target.key,true);else if(phase==='playing'&&questions[index]?.target.point)focusPoint(questions[index].target.point);};
-$('zoom-in').onclick=()=>zoom(1.5);$('zoom-out').onclick=()=>zoom(1/1.5);$('reset-map').onclick=()=>{if(tapExercise()){resetView();return;}if(streetQuestion()){focusStreet(questions[index].target.key);return;}selected=null;selectedMark=null;resetView();configureImagery('road');};
+$('zoom-in').onclick=()=>zoom(1.5);$('zoom-out').onclick=()=>zoom(1/1.5);$('reset-map').onclick=()=>{if(tapExercise()){resetView();return;}if(streetQuestion()){focusStreet(questions[index].target.key);return;}selected=null;selectedMark=null;resetView();updateMapSelection();};
 canvas.addEventListener('keydown',e=>{if(!canExploreMap())return;const moves={ArrowLeft:[30,0],ArrowRight:[-30,0],ArrowUp:[0,30],ArrowDown:[0,-30]};if(moves[e.key]){e.preventDefault();view.x+=moves[e.key][0];view.y+=moves[e.key][1];draw();}});
 canvas.addEventListener('pointerdown',e=>{if(!canExploreMap())return;pointer={x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY,moved:false};canvas.setPointerCapture(e.pointerId);});
 canvas.addEventListener('pointermove',e=>{if(!pointer)return;if(Math.hypot(e.clientX-pointer.startX,e.clientY-pointer.startY)>7)pointer.moved=true;if(pointer.moved){view.x+=e.clientX-pointer.x;view.y+=e.clientY-pointer.y;draw();}pointer.x=e.clientX;pointer.y=e.clientY;});
@@ -381,7 +354,7 @@ $('tap-submit').onclick=()=>{if(!tapExercise()||answers[index]!==undefined)retur
   else if(pickedPoint){const meters=distanceMeters(pickedPoint,target.point);typedAnswers[index]=Math.round(meters)+' m from the target';choose(meters<=DISPATCH_TOLERANCE?target.key:'tap-incorrect');}
 };
 function button(label,action){const el=document.createElement('button');el.type='button';el.textContent=label;el.onclick=action;return el;}
-function renderStreetList(){const value=$('search').value.trim().toLowerCase(),list=$('street-list');list.replaceChildren();const matches=district.streets.filter(s=>s.label.toLowerCase().includes(value));for(const street of matches)list.append(button(street.label,()=>{selected=street.key;selectedMark=null;configureImagery(imageryMode);}));if(!matches.length)list.textContent='No matching street names.';}
+function renderStreetList(){const value=$('search').value.trim().toLowerCase(),list=$('street-list');list.replaceChildren();const matches=district.streets.filter(s=>s.label.toLowerCase().includes(value));for(const street of matches)list.append(button(street.label,()=>{selected=street.key;selectedMark=null;updateMapSelection();$('road-map').scrollIntoView({block:'nearest'});}));if(!matches.length)list.textContent='No matching street names.';}
 $('search').oninput=renderStreetList;
 function lockSession(locked){
   document.body.classList.toggle('dm-playing',locked);
@@ -396,8 +369,8 @@ function selectMode(next){
   canvas.style.touchAction=mode==='learn'||mode==='response'?'none':'pan-y';canvas.tabIndex=mode==='learn'||mode==='response'?0:-1;
   show('response-setup',mode==='response');show('response-dispatch',false);show('response-quiz',false);show('response-results',false);
   show('context-note',false);show('quiz-header',false);show('focus-target',false);show('results',false);show('start-panel',mode==='practice'||mode==='test');show('activity',mode==='learn');show('learn-panel',mode==='learn');show('builder',mode==='learn');show('quiz',false);show('map-tools',mode==='learn');
-  configureImagery('road');
-  if(mode==='learn'){$('map-instructions').textContent='Street names are visible. Drag to pan, zoom or select a street below.';$('search').value='';renderStreetList();renderLandmarks();renderHistory();resetView();}
+  updateMapSelection();
+  if(mode==='learn'){$('map-instructions').textContent='Drag to explore. Zoom in or find a street below.';$('search').value='';renderStreetList();renderLandmarks();renderHistory();resetView();}
   else if(mode==='response'){prepareResponse();}
   else{renderQuestionType();}
   renderGuide();
@@ -406,7 +379,7 @@ for(const id of ['learn','practice','test','response'])$(id).onclick=()=>selectM
 function beginQuestions(items,config){
   if(!items.length)return;
   sessionSettings=validateSettings(config);questions=items;answers=[];typedAnswers=[];index=0;phase='playing';sessionStarted=Date.now();deadline=mode==='test'?sessionStarted+(sessionSettings.minutes||questions.length)*60000:0;
-  lockSession(true);show('start-panel',false);show('activity',true);show('learn-panel',false);show('builder',false);show('map-tools',false);show('quiz',true);show('quiz-header',true);show('timer',mode==='test'||sessionSettings.seconds>0);
+  lockSession(true);show('start-panel',false);show('selected-street-status',false);show('activity',true);show('learn-panel',false);show('builder',false);show('map-tools',false);show('quiz',true);show('quiz-header',true);show('timer',mode==='test'||sessionSettings.seconds>0);
   renderQuestion();if(deadline||sessionSettings.seconds){tick();timerId=setInterval(tick,250);}
 }
 $('start').onclick=()=>{
@@ -519,7 +492,7 @@ function renderLandmarks(){
   for(const mark of marks){
     const row=document.createElement('div');row.className='dm-landmark-row';
     const inArea=inside(mark,district.profile.polygon);
-    const select=button(mark.name+' · '+mark.type+(inArea?'':' (outside boundary)'),()=>{if(edit)return;selected=null;selectedMark=mark.id;configureImagery('road');});
+    const select=button(mark.name+' · '+mark.type+(inArea?'':' (outside boundary)'),()=>{if(edit)return;selected=null;selectedMark=mark.id;updateMapSelection();});
     const remove=button('Remove',()=>{if(edit)return;district.profile.landmarks=district.profile.landmarks.filter(m=>m.id!==mark.id);selectedMark=null;saveProfile('Landmark removed.');});
     remove.setAttribute('aria-label','Remove '+mark.name);row.append(select,remove);list.append(row);
   }
@@ -531,14 +504,14 @@ function saveProfile(message){
 }
 function beginEdit(kind){
   if(!district||phase==='playing'||mode!=='learn'||busy||edit)return;
-  selected=null;selectedMark=null;configureImagery('road');resetView();
+  selected=null;selectedMark=null;updateMapSelection();resetView();
   edit={kind,points:kind==='boundary'?district.profile.polygon.map(p=>({...p})):[],point:null};
   $('edit-help').textContent=kind==='boundary'?'Tap the map to add boundary corners in order. Drag to pan, zoom for precision, then save.':'Name the location, choose a type, then tap the map to place its marker.';
   $('edit-location').textContent=kind==='boundary'?edit.points.length+' points':'Choose a location on the map.';
-  show('edit-panel',true);show('landmark-fields',kind==='landmark');show('undo-point',kind==='boundary');$('landmark-name').value='';$('landmark-type').value='Fire station';
+  $('builder-tools').open=true;show('edit-panel',true);show('landmark-fields',kind==='landmark');show('undo-point',kind==='boundary');$('landmark-name').value='';$('landmark-type').value='Fire station';
   canvas.dataset.edit='true';$('setup').style.display='none';
-  for(const id of ['draw-boundary','add-landmark','reset-boundary','learn','practice','test','response','export-profile','import-profile','satellite-view','street-view','road-view'])$(id).disabled=true;
-  show('imagery-tools',false);show('learn-panel',false);renderGuide();
+  for(const id of ['draw-boundary','add-landmark','reset-boundary','learn','practice','test','response','export-profile','import-profile'])$(id).disabled=true;
+  show('learn-panel',false);renderGuide();
   draw();
 }
 function placeEditPoint(point){
@@ -555,8 +528,8 @@ function placeEditPoint(point){
 }
 function finishEdit(){
   edit=null;delete canvas.dataset.edit;show('edit-panel',false);$('setup').style.display='';
-  for(const id of ['draw-boundary','add-landmark','learn','response','export-profile','import-profile','satellite-view','street-view','road-view'])$(id).disabled=false;
-  show('learn-panel',true);configureImagery('road');renderLandmarks();refreshAvailability();draw();renderGuide();
+  for(const id of ['draw-boundary','add-landmark','learn','response','export-profile','import-profile'])$(id).disabled=false;
+  show('learn-panel',true);updateMapSelection();renderLandmarks();refreshAvailability();draw();renderGuide();
 }
 $('draw-boundary').onclick=()=>beginEdit('boundary');
 $('add-landmark').onclick=()=>beginEdit('landmark');
