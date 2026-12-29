@@ -117,7 +117,7 @@
     if (!value) return '';
     try {
       const url = new URL(value, location.origin);
-      if (['http:', 'https:', 'responderroadmap:'].includes(url.protocol)) return url.href;
+      if (url.protocol === 'https:' && ['responderroadmap.com','www.responderroadmap.com'].includes(url.hostname) && !url.username && !url.password) return url.href;
     } catch (_) {}
     return '';
   }
@@ -135,11 +135,6 @@
     document.body.classList.add('roadmap-assignment-mode');
     const style = document.createElement('style');
     style.textContent = `
-      body.roadmap-assignment-mode .fd-hero,
-      body.roadmap-assignment-mode .fd-levels,
-      body.roadmap-assignment-mode .fd-best,
-      body.roadmap-assignment-mode #drills,
-      body.roadmap-assignment-mode .fd-wheel{display:none!important}
       .rr-assignment-banner{margin:1rem auto 0;max-width:1180px;background:#fff7f6;border:1px solid #e8c2be;border-left:6px solid #c9362b;border-radius:16px;padding:1rem 1.1rem}
       .rr-assignment-banner h1{font-size:clamp(1.35rem,3vw,2rem);margin:.25rem 0}
       .rr-assignment-banner p{margin:.35rem 0;color:#526068}
@@ -158,12 +153,12 @@
     if (main) {
       const banner = document.createElement('section');
       banner.className = 'rr-assignment-banner';
-      banner.innerHTML = `<span class="fd-badge">Responder Roadmap Assignment</span><h1>${escapeHtml(topic)}</h1><p>${goal ? `Task-book goal: <strong>${escapeHtml(goal)}</strong>. ` : ''}FireOpsSim matched this assignment to the closest hands-on training. Start below; you do not need to browse the drill library first.</p>${task ? `<p class="small">Assignment ID: ${escapeHtml(task)}</p>` : ''}`;
+      banner.innerHTML = `<span class="fd-badge">Responder Roadmap · Training focus</span><h1>${escapeHtml(topic)}</h1><p>${goal ? `Task-book goal: <strong>${escapeHtml(goal)}</strong>. ` : ''}<span id="rrFocusMatchText">Review the related drills; confirm the fit with your actual Task Book requirement.</span></p><a class="button secondary" href="/drill-library.html">Browse full drill library</a>`;
       main.prepend(banner);
     }
 
     const contextBadge = document.querySelector('#contextBox .fd-badge');
-    if (contextBadge) contextBadge.textContent = 'Responder Roadmap Assignment';
+    if (contextBadge) contextBadge.textContent = 'Responder Roadmap training focus';
 
     let attempts = 0;
     const openMatchedDrill = () => {
@@ -171,6 +166,18 @@
       const useBest = document.getElementById('useBest');
       const bestTitle = document.getElementById('bestTitle');
       if (useBest && bestTitle && bestTitle.textContent.trim()) {
+        const match = document.getElementById('bestLabel')?.textContent === 'Related drill';
+        const matchText = document.getElementById('rrFocusMatchText');
+        const runner = document.getElementById('runDrill');
+        if (runner?.classList.contains('show')) {
+          if (matchText) matchText.textContent = 'Your selected drill is open. Confirm it fits the actual requirement.';
+          return;
+        }
+        if (!match) {
+          if (matchText) matchText.textContent = 'No exact topic match. Choose a drill or browse the full library; do not record an unrelated task as complete.';
+          return;
+        }
+        if (matchText) matchText.textContent = 'A related drill is open. Confirm it fits your actual requirement, or choose another.';
         useBest.click();
         setTimeout(() => {
           enhanceOpenDrill(topic, goal, returnUrl);
@@ -300,11 +307,11 @@
 
     const returnButton = document.getElementById('returnToRoadmap');
     if (returnButton) {
-      returnButton.textContent = 'Ready for Evaluation → Roadmap';
+      returnButton.textContent = 'Roadmap website / evaluation workflow';
       if (returnUrl) returnButton.href = returnUrl;
     }
     const completeText = document.querySelector('#completeMessage strong');
-    if (completeText) completeText.textContent = 'Practice complete — return to Roadmap for evaluation.';
+    if (completeText) completeText.textContent = 'Practice saved locally — return to Roadmap to record actual work.';
   }
 
   function init() {

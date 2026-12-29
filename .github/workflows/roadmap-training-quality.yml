@@ -5,6 +5,7 @@ on:
       - 'roadmap/**'
       - '*.html'
       - 'roadmap-training-quality.css'
+      - 'site-shell-core.js'
       - 'calc-tools.js'
       - 'study-data/**'
       - 'data/**'
