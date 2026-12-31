@@ -18,7 +18,7 @@ export function createInteriorAnimator(reduced=false){let previous=null,tracks={
  if(r.floor!==floor)continue;let p=reduced?1:clamp((t-track.start)/track.ms),xy=at(track.path,p),relief=!!s.commandBoard.teams[id]?.relief,activity=s.interior.searchActivity[id],flow=s.interior.flow[id];
  if(activity?.room===r.id&&track.searchTurn!==activity.time){track.searchTurn=activity.time;track.searchAt=Math.max(t,track.start+track.ms)}
  let searchAge=t-(track.searchAt??-Infinity),searching=!relief&&!s.ended&&activity?.room===r.id&&s.crews[id]==='Search'&&p>=1&&(reduced||searchAge<2300),sweep=searching?(reduced?.5:clamp(searchAge/2300)):0,water=!relief&&!s.ended&&s.crews[id]==='Attack'&&flow?.room===r.id?flow.factor:0;
- result.push({id,room:r.id,x:xy[0],y:xy[1],moving:p<1,relief,role:s.crews[id],searching,sweep,water,searchProgress:activity?.room===r.id?activity.progress:0})}
+ let ahead=p<1?at(track.path,Math.min(1,p+.035)):layout[r.zone].center,heading=Math.atan2(ahead[0]-xy[0],ahead[1]-xy[1]);result.push({id,room:r.id,x:xy[0],y:xy[1],heading,moving:p<1,relief,role:s.crews[id],searching,sweep,water,searchProgress:activity?.room===r.id?activity.progress:0})}
  for(let id of Object.keys(tracks))if(!s.interior.positions[id]&&!s.interior.targets[id])delete tracks[id];return result}}
 }
 // Effects depict fictional game events only; no route or technique is a training prescription.
