@@ -1,3 +1,4 @@
+import {ROOMS} from './incident-model.js';
 import {createAnimator,hosePath} from './motion.js';
 // Original WebGL renderer for First Due. The existing Canvas renderer remains the fallback.
 const V=(x,y,z)=>[x,y,z], add=(a,b)=>a.map((x,i)=>x+b[i]), sub=(a,b)=>a.map((x,i)=>x-b[i]), mul=(a,k)=>a.map(x=>x*k), dot=(a,b)=>a.reduce((s,x,i)=>s+x*b[i],0), cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]], norm=a=>mul(a,1/(Math.hypot(...a)||1));
@@ -45,7 +46,7 @@ function building(m,x,y,w,d,h,style,main=false){
  panel(u-.1,z-.10,width+.2,.075,.046,trim);
  if(!burn){panel(u+.09,z+.10,.13,height-.2,.031,'#526473',MAT.glass);panel(u+.76,z+.10,.20,height-.2,.031,'#536775',MAT.glass)}
  }
- for(let side of [0,2]){for(let j=.78;j<w-1.3;j+=2.23){window(j,h-1.65,side,main&&side===0&&j<2.5);if(side===2||j<w*.37||j>w*.68)window(j,.85,side)}}
+ for(let side of [0,2]){for(let j=.78;j<w-1.3;j+=2.23){window(j,h-1.65,side,false);if(side===2||j<w*.37||j>w*.68)window(j,.85,side)}}
  for(let side of [1,3])for(let j=.75;j<d-1.2;j+=2.3){window(j,h-1.65,side);window(j,.85,side)}
  // Entry porch, stoop, framed door and trim.
  let door=x+w*.49-.55;
@@ -125,10 +126,10 @@ function buildStaticWorld(){
 const modelCache=new Map();
 function model(key,fn){if(!modelCache.has(key)){let m=new Mesh();fn(m);modelCache.set(key,new Float32Array(m.data))}return modelCache.get(key)}
 function crewModel(m,p){let medic=p.id==='m1',phase=Math.floor(p.step*8)%8,walking=p.moving,key='crew:'+medic+':'+walking+':'+phase;m.place(model(key,o=>firefighter(o,0,0,0,medic,phase/8,walking)),p.x,p.y,0,p.heading)}
-function buildAnimatedWorld(frame){let m=new Mesh();
+function buildAnimatedWorld(frame,state){let m=new Mesh();
  for(let p of frame.trucks){let kind=p.id==='m1'?'medic':p.id==='t1'?'truck':'engine';m.place(model('truck:'+kind,o=>truck(o,0,0,kind)),p.x,p.y)}
  for(let line of frame.lines){let [x,y]=line.truck,[tx,ty]=line.target;
-  let pts=line.role==='Water supply'?[V(-8.2,3.75,.23),V(-8.1,4.4,.07),V(x+4.25,4.5,.07),V(x+4.25,y+1.90,.40)]:[V(x+4.3,y+1.85,.25),V(x+4.3,4.9,.06),V(tx,4.65,.06),V(tx,ty,.25)];
+  let pts=line.role==='Water supply'?[V(-8.2,3.75,.23),V(-8.1,4.4,.07),V(x+4.25,4.5,.07),V(x+4.25,y+1.90,.40)]:[V(x+4.3,y+1.85,.25),V(x+4.3,4.9,.06)];if(line.role!=='Water supply'){if(ty<-5.25){let side=tx<-.5?-5.85:4.9;pts.push(V(side,4.65,.06),V(side,ty,.06),V(tx,ty,.25))}else pts.push(V(tx,4.65,.06),V(tx,ty,.25))}
   if(line.progress>0)m.path(hosePath(pts,line.progress),line.role==='Water supply'?.075:.065,line.role==='Water supply'?'#4f9bc0':'#cfb448',MAT.metal)
  }
  let res=frame.rescue,escort=res?.moving?(res.transferred?'m1':'t1'):null;
@@ -138,15 +139,24 @@ function buildAnimatedWorld(frame){let m=new Mesh();
   m.place(model('stretcher',o=>{o.box(-.68,-.24,.68,1.36,.48,.10,'#c8ad55',MAT.metal);for(let xx of [-.52,.52])for(let yy of [-.16,.16]){o.tube(V(xx,yy,.10),V(xx,yy,.62),.035,.035,'#b5bfc1',MAT.chrome,6);o.tube(V(xx,yy-.03,.10),V(xx,yy+.03,.10),.095,.095,'#313b3e',0,10)}o.ball(-.49,0,.86,.13,.12,.13,'#dfba90',0,5);o.box(-.36,-.17,.80,.96,.34,.13,'#68828b',0);}),res.x,res.y,0,angle);
   if(escort){for(let i of [0,1]){let off=(i?1:-1)*.72;crewModel(m,{id:escort,x:res.x+Math.cos(angle)*off,y:res.y+Math.sin(angle)*off,heading:res.heading,step:res.progress*18%1,moving:true})}}
  }
+ if(state?.incident){
+  for(let room of ROOMS){let v=state.incident.rooms[room.id];if(v.fire<10&&!v.windowFailed&&v.smoke<55)continue;let [x,y,z]=room.xyz,front=room.side==='alpha',p=(dx,dz,offset=0)=>V(x+dx,y+(front?offset:-offset),z+dz);
+   let glass=v.windowFailed?'#251e1a':v.fire>=15?'#8e4423':'#3a3b35';m.face(p(-.47,-.48),p(.47,-.48),p(.47,.48),p(-.47,.48),glass,v.fire>=15?MAT.glow:MAT.glass);
+   if(v.windowFailed){m.tri(p(-.48,.48,.014),p(-.32,.26,.014),p(-.06,.48,.014),'#9d9a89',MAT.glass);m.tri(p(.47,-.48,.016),p(.22,-.48,.016),p(.47,-.17,.016),'#a39c86',MAT.glass);m.box(x-.58,y+(front?.006:-.07),z+.48,1.16,.07,.13,'#44352b',MAT.wood)}
+  }
+  if(state.incident.roofFailed){let z=y=>6.035-(y+1.75)*.472;let p=(x,y)=>V(x,y,z(y));m.face(p(-2.6,-1.58),p(.2,-1.58),p(.38,.56),p(-2.25,.78),'#252322',MAT.roof);
+   for(let k=0;k<4;k++)m.path([p(-2.4+k*.68,-1.45),p(-2.2+k*.68,.56)],.06,'#55443a',MAT.wood)}
+  for(let zone of ['west','east'])if(state.incident.exposure[zone]>=55){let x=zone==='west'?-13.4:13.7,y=zone==='west'?.08:-.42,z=2.55;m.face(V(x-.44,y,z-.46),V(x+.44,y,z-.46),V(x+.44,y,z+.46),V(x-.44,y,z+.46),'#65452d',MAT.glow)}
+ }
  return new Float32Array(m.data);
 }
-export function buildWorld(state,available){let a=buildStaticWorld(),b=buildAnimatedWorld(createAnimator(available,true).update(state,0)),out=new Float32Array(a.length+b.length);out.set(a);out.set(b,a.length);return out}
+export function buildWorld(state,available){let a=buildStaticWorld(),b=buildAnimatedWorld(createAnimator(available,true).update(state,0),state),out=new Float32Array(a.length+b.length);out.set(a);out.set(b,a.length);return out}
 
 const vert=`attribute vec3 aPos,aNormal,aColor;attribute float aMat;uniform mat4 uVP,uLight;varying vec3 vP,vN,vC;varying float vM;varying vec4 vShadow;void main(){vP=aPos;vN=aNormal;vC=aColor;vM=aMat;vShadow=uLight*vec4(aPos,1.);gl_Position=uVP*vec4(aPos,1.);}`;
-const frag=`precision highp float;varying vec3 vP,vN,vC;varying float vM;varying vec4 vShadow;uniform sampler2D uShadow;uniform vec3 uEye;uniform float uFire;uniform float uTime;float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}float shadow(vec3 n){vec3 p=vShadow.xyz/vShadow.w*.5+.5;if(p.x<.002||p.x>.998||p.y<.002||p.y>.998||p.z>1.)return 1.;float sum=0.;for(int x=-1;x<=1;x++){for(int y=-1;y<=1;y++){vec2 s=texture2D(uShadow,p.xy+vec2(float(x),float(y))/1024.).rg;float depth=s.x+s.y/255.;sum+=step(p.z-.0017,depth);}}return sum/9.;}
+const frag=`precision highp float;varying vec3 vP,vN,vC;varying float vM;varying vec4 vShadow;uniform sampler2D uShadow;uniform vec3 uEye,uFirePos;uniform float uFire;uniform float uTime;float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}float shadow(vec3 n){vec3 p=vShadow.xyz/vShadow.w*.5+.5;if(p.x<.002||p.x>.998||p.y<.002||p.y>.998||p.z>1.)return 1.;float sum=0.;for(int x=-1;x<=1;x++){for(int y=-1;y<=1;y++){vec2 s=texture2D(uShadow,p.xy+vec2(float(x),float(y))/1024.).rg;float depth=s.x+s.y/255.;sum+=step(p.z-.0017,depth);}}return sum/9.;}
 void main(){vec3 n=normalize(vN)*(gl_FrontFacing?1.:-1.);vec3 c=vC;float m=vM;float tex=1.;vec2 q=abs(n.x)>.7?vP.yz:abs(n.y)>.7?vP.xz:vP.xy;float n1=noise(q*11.),n2=noise(q*59.);if(m==1.)tex=.83+.18*n1+.10*n2;else if(m==2.)tex=.76+.22*noise(q*.75)+.14*noise(q*5.)+.10*n2;else if(m==3.){float strip=fract(vP.z*5.7);tex=.92+.10*n1-.11*smoothstep(.85,.98,strip)+.035*n2;}else if(m==4.){vec2 h=vec2(vP.x*3.3,(vP.y+vP.z*.6)*7.2);h.x+=mod(floor(h.y),2.)*.5;vec2 f=fract(h);tex=.79+.18*hash(floor(h))+.08*n2-.13*(1.-step(.065,f.y));}else if(m==5.){vec2 h=vec2((vP.x+vP.y)*3.1,vP.z*6.);h.x+=mod(floor(h.y),2.)*.5;vec2 f=fract(h);tex=.83+.22*hash(floor(h));if(f.x<.07||f.y<.10) c=mix(c,vec3(.64,.60,.53),.65);}else if(m==10.)tex=.70+.25*n1+.20*n2;else if(m==11.)tex=.92+.12*n1+.05*n2;else if(m==12.)tex=.65+.35*smoothstep(.2,.8,fract(vP.z*20.))+.06*n2;else if(m==13.)tex=.79+.23*noise(vec2(q.x*16.,q.y*1.5))+.07*n2;
  vec3 L=normalize(vec3(-.55,-.45,.84)),E=normalize(uEye-vP),H=normalize(L+E);float dif=max(dot(n,L),0.);float s=shadow(n);float amb=.58+.20*max(n.z,0.);float spec=pow(max(dot(n,H),0.),m==7.?45.:m==9.?30.:20.);float shine=(m==7.? .62:m==9.? .65:m==6.? .22:.055);vec3 light=vec3(amb*.91,amb*.98,amb*1.04)+vec3(1.,.92,.78)*dif*s*.67;
- vec3 result=c*tex*light+spec*shine*s;float fdist=distance(vP,vec3(-3.25,1.62,3.2));float fire=uFire*.3/(1.+fdist*fdist*.25);result+=vec3(1.,.28,.025)*fire*(.8+.2*sin(uTime*9.));if(m==8.)result+=c*.13;if(m==7.)result+=vec3(.09,.15,.19)*pow(1.-abs(dot(n,E)),2.);float fog=smoothstep(37.,100.,distance(vP,uEye));result=mix(result,vec3(.56,.64,.65),fog*.64);gl_FragColor=vec4(clamp(result,0.,1.),1.);}`;
+ vec3 result=c*tex*light+spec*shine*s;float fdist=distance(vP,uFirePos);float fire=uFire*.3/(1.+fdist*fdist*.25);result+=vec3(1.,.28,.025)*fire*(.8+.2*sin(uTime*9.));if(m==8.)result+=c*.13;if(m==7.)result+=vec3(.09,.15,.19)*pow(1.-abs(dot(n,E)),2.);float fog=smoothstep(37.,100.,distance(vP,uEye));result=mix(result,vec3(.56,.64,.65),fog*.64);gl_FragColor=vec4(clamp(result,0.,1.),1.);}`;
 const shadowVert=`attribute vec3 aPos;uniform mat4 uLight;void main(){gl_Position=uLight*vec4(aPos,1.);}`;
 const shadowFrag=`precision highp float;void main(){float d=gl_FragCoord.z;gl_FragColor=vec4(floor(d*255.)/255.,fract(d*255.),0.,1.);}`;
 const partVert=`attribute vec3 aPos;attribute vec3 aInfo;uniform mat4 uVP;uniform float uScale;varying vec3 vInfo;void main(){gl_Position=uVP*vec4(aPos,1.);gl_PointSize=clamp(aInfo.x*uScale/max(gl_Position.w,2.),2.,180.);vInfo=aInfo;}`;
@@ -173,15 +183,20 @@ export function createRenderer(fallback,available){
   gl.bindFramebuffer(gl.FRAMEBUFFER,fbo);gl.viewport(0,0,1024,1024);gl.clearColor(1,1,1,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.disable(gl.BLEND);gl.useProgram(shadow);gl.uniformMatrix4fv(un(shadow,'uLight'),false,light);
   for(let [buf,n] of [[meshBuf,count],[dynamicBuf,dynamicCount]]){if(!n)continue;gl.bindBuffer(gl.ARRAY_BUFFER,buf);let a=attr(shadow,'aPos',3,40,0);gl.drawArrays(gl.TRIANGLES,0,n);clearAttrs([a])}gl.bindFramebuffer(gl.FRAMEBUFFER,null);
  }
- function updateWorld(state,t){let signature=JSON.stringify([state.crews,state.placements,state.targets,state.flags.search,state.flags.medical,available(state,'e2'),available(state,'m1'),state.ended,state.water,state.fire]);
+ function updateWorld(state,t){let signature=JSON.stringify([state.crews,state.placements,state.targets,state.flags.search,state.flags.medical,available(state,'e2'),available(state,'m1'),state.ended,state.water,state.fire,state.incident]);
  let next=animator.update(state,t);let moving=next.animating||frame?.animating, settled=!!frame?.animating&&!next.animating;frame=next;
- if(signature!==lastSignature||settled||moving&&t-lastUpdate>65){lastSignature=signature;lastUpdate=t;let vertices=buildAnimatedWorld(frame);dynamicCount=vertices.length/10;gl.bindBuffer(gl.ARRAY_BUFFER,dynamicBuf);gl.bufferData(gl.ARRAY_BUFFER,vertices,gl.DYNAMIC_DRAW);if(t-lastShadow>100||lastShadow===-Infinity||!moving||settled){shadowPass();lastShadow=t}}
+ if(signature!==lastSignature||settled||moving&&t-lastUpdate>65){lastSignature=signature;lastUpdate=t;let vertices=buildAnimatedWorld(frame,state);dynamicCount=vertices.length/10;gl.bindBuffer(gl.ARRAY_BUFFER,dynamicBuf);gl.bufferData(gl.ARRAY_BUFFER,vertices,gl.DYNAMIC_DRAW);if(t-lastShadow>100||lastShadow===-Infinity||!moving||settled){shadowPass();lastShadow=t}}
  }
  function particles(state,t,eye,VP,H){let a=[],time=t/1000,fire=state.fire/100,smoke=state.smoke/100,addP=(x,y,z,s,opacity,kind)=>a.push({p:[x,y,z,s,opacity,kind],d:(x-eye[0])**2+(y-eye[1])**2+(z-eye[2])**2});
- if(smoke>.01)for(let i=0;i<86;i++){let p=(time*.105+i/86)%1,r=rng(i+12),s=rng(i+37);let z=3.75+p*9.4,x=-3.1+p*4.3+Math.sin(p*9+i*2.7)*(.25+p*.85),y=1.52-p*1.7+(r-.5)*(1.0+p*2.9);addP(x,y,z,(1.1+p*4.0)*(.7+s*.6),smoke*(.42+.35*(1-p))*(1-p*.75),0)}
- if(fire>.05)for(let i=0;i<28;i++){let p=(time*(.65+rng(i)*.8)+rng(i+44))%1,base=i%3===0?3.70:3.02;addP(-3.55+rng(i+81)*.85+Math.sin(p*5+i)*.15,1.70+p*.14,base+p*(.8+fire*1.55),(.50+1.0*fire)*(1-p*.40),Math.min(1,fire*1.6)*(1-p*.60),1)}
+ const wind=state.incident.wind==='east'?1:-1;
+ for(let [j,room] of ROOMS.entries()){let v=state.incident.rooms[room.id],[rx,ry,rz]=room.xyz,sm=v.smoke/100,f=v.fire/100,dir=room.side==='alpha'?1:-1;
+  if(sm>.15){let n=Math.ceil(40*sm);for(let i=0;i<n;i++){let p=(time*.105+i/n+j*.17)%1,rr=rng(i+j*99),ss=rng(i+j*103);addP(rx+wind*p*4.5+Math.sin(p*9+i*2.7)*(.25+p*.72),ry+dir*(.25+p*.7)+(rr-.5)*(1.+p*2.3),rz+.30+p*8.4,(1.+p*3.5)*(.72+ss*.55),sm*(.42+.33*(1-p))*(1-p*.78),0)}}
+  if(f>.08){let n=Math.ceil(28*f);for(let i=0;i<n;i++){let p=(time*(.65+rng(i+j*7)*.8)+rng(i+j*6))%1;addP(rx+(rng(i+j*21)-.5)*.82+Math.sin(p*5+i)*.16,ry+dir*(.14+p*.10),rz-.22+p*(.9+f*1.45),(.48+f)*(1-p*.43),Math.min(1,f*1.6)*(1-p*.6),1)}}
+ }
+ if(state.incident.roofFailed){for(let i=0;i<38;i++){let p=(time*.11+i/38)%1;addP(-1.35+wind*p*4.8+Math.sin(i*3)*.7,-.2+(rng(i+70)-.5)*2,5.8+p*7.4,1.4+p*3,.55*(1-p*.7),0)}}
+ for(let zone of ['west','east'])if(state.incident.exposure[zone]>=55){let xx=zone==='west'?-13.4:13.7;for(let i=0;i<22;i++){let p=(time*.10+i/22)%1;addP(xx+wind*p*2.7+(rng(i+77)-.5),-.1+(rng(i+79)-.5),3.4+p*4.8,1.+p*2.1,state.incident.exposure[zone]/100*.32*(1-p*.7),0)}}
  let blink=(Math.sin(time*12)>0)?1:.13;for(let {x,y} of frame.trucks){addP(x+.54,y+.38,2.2,.63,.60*blink,2);addP(x+.88,y+1.55,2.2,.59,.53*(1.13-blink),3)}
- if(frame.waterActive)for(let line of frame.lines.filter(l=>l.role==='Attack'&&l.progress>.96)){let [x,y]=line.target,tx=x>4?4.1:-3.25,ty=x>4?.6:1.66;for(let i=0;i<44;i++){let p=(time*2.7+i/44)%1;addP(x+(tx-x)*p+(rng(i+211)-.5)*p*.35,y+(ty-y)*p+(rng(i+304)-.5)*p*.2,.72+p*2.95+Math.sin(p*Math.PI)*.35,.16+p*.22,.70*(1-p*.5),4)}}
+ if(frame.waterActive)for(let line of frame.lines.filter(l=>l.role!=='Water supply'&&l.progress>.96)){let [x,y]=line.target,zone=line.role==='Exposure protection'?(x>0?'east':'west'):y<-5.25?'rear':x>4?'east':'west',room=ROOMS.filter(r=>r.zone===zone).sort((a,b)=>state.incident.rooms[b.id].fire-state.incident.rooms[a.id].fire)[0],tx=line.role==='Exposure protection'?(zone==='east'?13.7:-13.4):room.xyz[0],ty=line.role==='Exposure protection'?0:room.xyz[1],tz=line.role==='Exposure protection'?2.5:room.xyz[2];for(let i=0;i<44;i++){let p=(time*2.7+i/44)%1;addP(x+(tx-x)*p+(rng(i+211)-.5)*p*.35,y+(ty-y)*p+(rng(i+304)-.5)*p*.2,.72+p*(tz-.72)+Math.sin(p*Math.PI)*.35,.16+p*.22,.70*(1-p*.5),4)}}
  a.sort((x,y)=>y.d-x.d);let data=new Float32Array(a.flatMap(o=>o.p));gl.bindBuffer(gl.ARRAY_BUFFER,particleBuf);gl.bufferData(gl.ARRAY_BUFFER,data,gl.DYNAMIC_DRAW);gl.useProgram(part);gl.uniformMatrix4fv(un(part,'uVP'),false,VP);gl.uniform1f(un(part,'uScale'),H/(2*Math.tan(.40)));let ids=[attr(part,'aPos',3,24,0),attr(part,'aInfo',3,24,12)];gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);gl.drawArrays(gl.POINTS,0,a.length);gl.depthMask(true);gl.disable(gl.BLEND);clearAttrs(ids);
  }
  return {anchors(){return frame?{trucks:frame.trucks.map(p=>({id:p.id,x:p.x+2.4,y:p.y+.9,z:2.23})),people:frame.people.filter(p=>p.j===0).map(p=>({id:p.id,x:p.x,y:p.y,z:1.22}))}:null},project(x,y,z){if(!lastVP||!lastViewport)return null;let v=lastVP,p=[x,y,z,1],clip=[0,1,2,3].map(row=>p.reduce((sum,q,i)=>sum+v[i*4+row]*q,0));if(clip[3]<=0)return null;return [(clip[0]/clip[3]*.5+.5)*lastViewport[0],(.5-clip[1]/clip[3]*.5)*lastViewport[1]]},draw(state,angle,zoom,t,W,H,dpr){
@@ -189,7 +204,7 @@ export function createRenderer(fallback,available){
  let r=Math.min(dpr,1.7);if(W!==oldW||H!==oldH){oldW=W;oldH=H;canvas.width=Math.round(W*r);canvas.height=Math.round(H*r)}
  let now=performance.now();updateWorld(state,now);t=reduced?0:now;
  let a=.53+angle*Math.PI/2,dist=38/zoom,center=[0,2.7,1.3],eye=[center[0]+Math.sin(a)*dist*.80,center[1]+Math.cos(a)*dist*.80,center[2]+dist*.63],vp=multiply(perspective(.80,W/H,.5,170),look(eye,center));
- lastVP=vp;lastViewport=[W,H];gl.viewport(0,0,canvas.width,canvas.height);gl.clearColor(.57,.66,.69,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.disable(gl.CULL_FACE);gl.useProgram(scene);gl.uniformMatrix4fv(un(scene,'uVP'),false,vp);gl.uniformMatrix4fv(un(scene,'uLight'),false,light);gl.uniform3fv(un(scene,'uEye'),eye);gl.uniform1f(un(scene,'uFire'),state.fire/100);gl.uniform1f(un(scene,'uTime'),t/1000);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,tex);gl.uniform1i(un(scene,'uShadow'),0);for(let [buf,n] of [[meshBuf,count],[dynamicBuf,dynamicCount]]){if(!n)continue;gl.bindBuffer(gl.ARRAY_BUFFER,buf);let ids=[attr(scene,'aPos',3,40,0),attr(scene,'aNormal',3,40,12),attr(scene,'aColor',3,40,24),attr(scene,'aMat',1,40,36)];gl.drawArrays(gl.TRIANGLES,0,n);clearAttrs(ids)}particles(state,t,eye,vp,canvas.height);return true;
+ lastVP=vp;lastViewport=[W,H];gl.viewport(0,0,canvas.width,canvas.height);gl.clearColor(.57,.66,.69,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.disable(gl.CULL_FACE);gl.useProgram(scene);gl.uniformMatrix4fv(un(scene,'uVP'),false,vp);gl.uniformMatrix4fv(un(scene,'uLight'),false,light);gl.uniform3fv(un(scene,'uEye'),eye);gl.uniform1f(un(scene,'uFire'),state.fire/100);let hottest=ROOMS.reduce((a,b)=>state.incident.rooms[a.id].fire>=state.incident.rooms[b.id].fire?a:b);gl.uniform3fv(un(scene,'uFirePos'),hottest.xyz);gl.uniform1f(un(scene,'uTime'),t/1000);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,tex);gl.uniform1i(un(scene,'uShadow'),0);for(let [buf,n] of [[meshBuf,count],[dynamicBuf,dynamicCount]]){if(!n)continue;gl.bindBuffer(gl.ARRAY_BUFFER,buf);let ids=[attr(scene,'aPos',3,40,0),attr(scene,'aNormal',3,40,12),attr(scene,'aColor',3,40,24),attr(scene,'aMat',1,40,36)];gl.drawArrays(gl.TRIANGLES,0,n);clearAttrs(ids)}particles(state,t,eye,vp,canvas.height);return true;
  }};
 }
 
