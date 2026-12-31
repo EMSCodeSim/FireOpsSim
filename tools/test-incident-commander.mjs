@@ -6,3 +6,10 @@ for(let seed of [0,.25,.5,.75,.999]){
 const fail=create(.99);for(let i=0;i<20&&!fail.ended;i++)advance(fail);assert(fail.ended);assert.equal(review(fail).score,0);assert(fail.fire===100);assert(fail.time<=600);
 const early=create();finish(early);assert(early.ended);assert.equal(review(early).score,0);assert.equal(time(90),'01:30');assert.equal(create().time,0);console.log('PASS First Due: five scenario seeds, resource arrival, invalid assignment, full completion, stalled failure, early review, reset.');
 
+
+import {buildWorld} from '../incident-commander/renderer.js';
+const modelState=create(.5), arrival=buildWorld(modelState,available);
+action(modelState,'aid');advance(modelState);advance(modelState);assign(modelState,'e2','Water supply');assign(modelState,'e1','Attack');
+const response=buildWorld(modelState,available);
+for(const mesh of [arrival,response]){assert.equal(mesh.length%30,0);assert(mesh.length>100000);assert(mesh.every(Number.isFinite));}
+assert(response.length>arrival.length);console.log('PASS WebGL scene mesh: arrival and response geometry.');
