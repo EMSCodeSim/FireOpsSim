@@ -55,3 +55,16 @@ console.log('PASS interior hose and applied-water gating, search sweep, conceale
 import {crewCameraStatus,cameraPose,buildCrewWorld} from '../incident-commander/crew-camera.js';
 const cameraState=create(.1);assert(!crewCameraStatus(cameraState,'e1').ready);assert(assignRoom(cameraState,'e1','Attack','uw'));assert(!crewCameraStatus(cameraState,'e1').ready);assert.match(crewCameraStatus(cameraState,'e1').status,/pending/);advance(cameraState);assert(crewCameraStatus(cameraState,'e1').ready);assert.equal(crewCameraStatus(cameraState,'e1').room.id,'uw');const cAnim=createInteriorAnimator(true),crew=cAnim.update(cameraState,2,100)[0],snapshot=JSON.stringify(cameraState);let aPose=cameraPose(crew,0),bPose=cameraPose(crew,Math.PI/2);assert(aPose.eye.every(Number.isFinite));assert(bPose.center.every(Number.isFinite));assert.deepEqual(aPose.eye,bPose.eye);assert(Math.abs(aPose.forward[0]*bPose.forward[0]+aPose.forward[1]*bPose.forward[1])<.0001);let interiorMesh=buildCrewWorld(cameraState,2,'uw',[],100,crew);assert(interiorMesh.length>buildCutaway(cameraState,2,'uw').length);assert.equal(interiorMesh.length%30,0);assert(interiorMesh.every(Number.isFinite));assert.equal(JSON.stringify(cameraState),snapshot);assert(assign(cameraState,'e1','Rehab'));assert(!crewCameraStatus(cameraState,'e1').ready);assert(!crewCameraStatus(create(),'e1').ready);
 console.log('PASS first-person confirmed-position gate, camera pan, closed room mesh, no gameplay mutation, withdrawal and reset.');
+
+import {occupantForPOV,TIC_MATERIAL} from '../incident-commander/crew-camera.js';
+for(const seed of [0,.16,.25,.4,.5,.66,.75,.9,.999]){
+ const tic=create(seed),victim=ROOMS.find(r=>r.id===tic.incident.occupantRoom),other=ROOMS.find(r=>r.floor===victim.floor&&r.id!==victim.id);
+ const anim=createInteriorAnimator(true);
+ assert(assignRoom(tic,'e1','Attack',victim.id));assert.equal(occupantForPOV(tic,victim.floor,{id:'e1',room:victim.id}),null);
+ advance(tic);let own=anim.update(tic,victim.floor,100)[0];assert(own);
+ const pre=JSON.stringify(tic),p=occupantForPOV(tic,victim.floor,own);assert(p&&Number.isFinite(p.x)&&Number.isFinite(p.y));assert.equal(occupantForPOV(tic,3-victim.floor,own),null);assert.equal(occupantForPOV(tic,victim.floor,{...own,moving:true}),null);assert.equal(occupantForPOV(tic,victim.floor,{...own,relief:true}),null);assert.equal(occupantForPOV(tic,victim.floor,{...own,room:other.id}),null);
+ const mesh=buildCrewWorld(tic,victim.floor,victim.id,[],100,own),materials=mesh.filter((_,i)=>i%10===9);assert(materials.includes(TIC_MATERIAL.skin));assert(materials.includes(TIC_MATERIAL.clothing));assert(materials.includes(TIC_MATERIAL.crew));assert.equal(JSON.stringify(tic),pre);
+ tic.flags.search=true;assert.equal(occupantForPOV(tic,victim.floor,own),null);assert(!buildCrewWorld(tic,victim.floor,victim.id,[],100,own).filter((_,i)=>i%10===9).includes(TIC_MATERIAL.skin));tic.flags.search=false;
+ assert(assignRoom(tic,'e1','Attack',other.id));advance(tic);own=anim.update(tic,victim.floor,200)[0];assert.equal(occupantForPOV(tic,victim.floor,own),null);assert(!buildCrewWorld(tic,victim.floor,other.id,[],100,own).filter((_,i)=>i%10===9).includes(TIC_MATERIAL.skin));
+}
+console.log('PASS TIC occupant geometry, confirmed room only, both floors, no moving/relief reveal, extraction removal and no simulation mutation.');
