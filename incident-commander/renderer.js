@@ -127,9 +127,10 @@ function model(key,fn){if(!modelCache.has(key)){let m=new Mesh();fn(m);modelCach
 function crewModel(m,p){let medic=p.id==='m1',phase=Math.floor(p.step*8)%8,walking=p.moving,key='crew:'+medic+':'+walking+':'+phase;m.place(model(key,o=>firefighter(o,0,0,0,medic,phase/8,walking)),p.x,p.y,0,p.heading)}
 function buildAnimatedWorld(frame){let m=new Mesh();
  for(let p of frame.trucks){let kind=p.id==='m1'?'medic':p.id==='t1'?'truck':'engine';m.place(model('truck:'+kind,o=>truck(o,0,0,kind)),p.x,p.y)}
- let water=[V(-8.2,3.75,.23),V(-8,4.2,.10),V(-8.15,5.3,.055),V(-7,7.85,.06),V(-3.9,7.85,.40)],attack=[V(-3.8,7.86,.25),V(-2.5,6.2,.05),V(-2.0,4.8,.055),V(-1.9,2.85,.055),V(-3,2.15,.25)];
- if(frame.hose.water>0)m.path(hosePath(water,frame.hose.water),.075,'#4f9bc0',MAT.metal);
- if(frame.hose.attack>0)m.path(hosePath(attack,frame.hose.attack),.065,'#cfb448',MAT.metal);
+ for(let line of frame.lines){let [x,y]=line.truck,[tx,ty]=line.target;
+  let pts=line.role==='Water supply'?[V(-8.2,3.75,.23),V(-8.1,4.4,.07),V(x+4.25,4.5,.07),V(x+4.25,y+1.90,.40)]:[V(x+4.3,y+1.85,.25),V(x+4.3,4.9,.06),V(tx,4.65,.06),V(tx,ty,.25)];
+  if(line.progress>0)m.path(hosePath(pts,line.progress),line.role==='Water supply'?.075:.065,line.role==='Water supply'?'#4f9bc0':'#cfb448',MAT.metal)
+ }
  let res=frame.rescue,escort=res?.moving?(res.transferred?'m1':'t1'):null;
  for(let p of frame.people)if(!(escort===p.id&&p.j<2))crewModel(m,p);
  if(res&&(!res.transferred||res.moving)){
@@ -160,6 +161,7 @@ export function createRenderer(fallback,available){
  }catch(e){return null}
  fallback.insertAdjacentElement('afterend',canvas);
  fallback.style.opacity='0';
+ let lastVP=null,lastViewport=null;
  let lost=false, count=0,dynamicCount=0,oldW=0,oldH=0,lastUpdate=-Infinity,lastShadow=-Infinity,lastSignature='',reduced=matchMedia('(prefers-reduced-motion: reduce)').matches,animator=createAnimator(available,reduced),frame=null;const staticMesh=buildStaticWorld();gl.bindBuffer(gl.ARRAY_BUFFER,meshBuf);gl.bufferData(gl.ARRAY_BUFFER,staticMesh,gl.STATIC_DRAW);count=staticMesh.length/10;
  canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();lost=true;canvas.style.display='none';fallback.style.opacity='1'});
  // Keep the existing renderer active if a graphics context is lost.
@@ -171,7 +173,7 @@ export function createRenderer(fallback,available){
   gl.bindFramebuffer(gl.FRAMEBUFFER,fbo);gl.viewport(0,0,1024,1024);gl.clearColor(1,1,1,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.disable(gl.BLEND);gl.useProgram(shadow);gl.uniformMatrix4fv(un(shadow,'uLight'),false,light);
   for(let [buf,n] of [[meshBuf,count],[dynamicBuf,dynamicCount]]){if(!n)continue;gl.bindBuffer(gl.ARRAY_BUFFER,buf);let a=attr(shadow,'aPos',3,40,0);gl.drawArrays(gl.TRIANGLES,0,n);clearAttrs([a])}gl.bindFramebuffer(gl.FRAMEBUFFER,null);
  }
- function updateWorld(state,t){let signature=JSON.stringify([state.crews,state.flags.search,state.flags.medical,available(state,'e2'),available(state,'m1'),state.ended,state.water,state.fire]);
+ function updateWorld(state,t){let signature=JSON.stringify([state.crews,state.placements,state.targets,state.flags.search,state.flags.medical,available(state,'e2'),available(state,'m1'),state.ended,state.water,state.fire]);
  let next=animator.update(state,t);let moving=next.animating||frame?.animating, settled=!!frame?.animating&&!next.animating;frame=next;
  if(signature!==lastSignature||settled||moving&&t-lastUpdate>65){lastSignature=signature;lastUpdate=t;let vertices=buildAnimatedWorld(frame);dynamicCount=vertices.length/10;gl.bindBuffer(gl.ARRAY_BUFFER,dynamicBuf);gl.bufferData(gl.ARRAY_BUFFER,vertices,gl.DYNAMIC_DRAW);if(t-lastShadow>100||lastShadow===-Infinity||!moving||settled){shadowPass();lastShadow=t}}
  }
@@ -179,15 +181,15 @@ export function createRenderer(fallback,available){
  if(smoke>.01)for(let i=0;i<86;i++){let p=(time*.105+i/86)%1,r=rng(i+12),s=rng(i+37);let z=3.75+p*9.4,x=-3.1+p*4.3+Math.sin(p*9+i*2.7)*(.25+p*.85),y=1.52-p*1.7+(r-.5)*(1.0+p*2.9);addP(x,y,z,(1.1+p*4.0)*(.7+s*.6),smoke*(.42+.35*(1-p))*(1-p*.75),0)}
  if(fire>.05)for(let i=0;i<28;i++){let p=(time*(.65+rng(i)*.8)+rng(i+44))%1,base=i%3===0?3.70:3.02;addP(-3.55+rng(i+81)*.85+Math.sin(p*5+i)*.15,1.70+p*.14,base+p*(.8+fire*1.55),(.50+1.0*fire)*(1-p*.40),Math.min(1,fire*1.6)*(1-p*.60),1)}
  let blink=(Math.sin(time*12)>0)?1:.13;for(let {x,y} of frame.trucks){addP(x+.54,y+.38,2.2,.63,.60*blink,2);addP(x+.88,y+1.55,2.2,.59,.53*(1.13-blink),3)}
- if(frame.waterActive)for(let i=0;i<30;i++){let p=(time*2.7+i/30)%1;addP(-3+(rng(i+211)-.5)*p*.35,2.15-p*.49+(rng(i+304)-.5)*p*.2,.72+p*2.95+Math.sin(p*Math.PI)*.35,.10+p*.16,.65*(1-p*.5),4)}
+ if(frame.waterActive)for(let line of frame.lines.filter(l=>l.role==='Attack'&&l.progress>.96)){let [x,y]=line.target,tx=x>4?4.1:-3.25,ty=x>4?.6:1.66;for(let i=0;i<44;i++){let p=(time*2.7+i/44)%1;addP(x+(tx-x)*p+(rng(i+211)-.5)*p*.35,y+(ty-y)*p+(rng(i+304)-.5)*p*.2,.72+p*2.95+Math.sin(p*Math.PI)*.35,.16+p*.22,.70*(1-p*.5),4)}}
  a.sort((x,y)=>y.d-x.d);let data=new Float32Array(a.flatMap(o=>o.p));gl.bindBuffer(gl.ARRAY_BUFFER,particleBuf);gl.bufferData(gl.ARRAY_BUFFER,data,gl.DYNAMIC_DRAW);gl.useProgram(part);gl.uniformMatrix4fv(un(part,'uVP'),false,VP);gl.uniform1f(un(part,'uScale'),H/(2*Math.tan(.40)));let ids=[attr(part,'aPos',3,24,0),attr(part,'aInfo',3,24,12)];gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);gl.drawArrays(gl.POINTS,0,a.length);gl.depthMask(true);gl.disable(gl.BLEND);clearAttrs(ids);
  }
- return {draw(state,angle,zoom,t,W,H,dpr){
+ return {anchors(){return frame?{trucks:frame.trucks.map(p=>({id:p.id,x:p.x+2.4,y:p.y+.9,z:2.23})),people:frame.people.filter(p=>p.j===0).map(p=>({id:p.id,x:p.x,y:p.y,z:1.22}))}:null},project(x,y,z){if(!lastVP||!lastViewport)return null;let v=lastVP,p=[x,y,z,1],clip=[0,1,2,3].map(row=>p.reduce((sum,q,i)=>sum+v[i*4+row]*q,0));if(clip[3]<=0)return null;return [(clip[0]/clip[3]*.5+.5)*lastViewport[0],(.5-clip[1]/clip[3]*.5)*lastViewport[1]]},draw(state,angle,zoom,t,W,H,dpr){
  if(lost||gl.isContextLost())return false;
  let r=Math.min(dpr,1.7);if(W!==oldW||H!==oldH){oldW=W;oldH=H;canvas.width=Math.round(W*r);canvas.height=Math.round(H*r)}
  let now=performance.now();updateWorld(state,now);t=reduced?0:now;
  let a=.53+angle*Math.PI/2,dist=38/zoom,center=[0,2.7,1.3],eye=[center[0]+Math.sin(a)*dist*.80,center[1]+Math.cos(a)*dist*.80,center[2]+dist*.63],vp=multiply(perspective(.80,W/H,.5,170),look(eye,center));
- gl.viewport(0,0,canvas.width,canvas.height);gl.clearColor(.57,.66,.69,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.disable(gl.CULL_FACE);gl.useProgram(scene);gl.uniformMatrix4fv(un(scene,'uVP'),false,vp);gl.uniformMatrix4fv(un(scene,'uLight'),false,light);gl.uniform3fv(un(scene,'uEye'),eye);gl.uniform1f(un(scene,'uFire'),state.fire/100);gl.uniform1f(un(scene,'uTime'),t/1000);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,tex);gl.uniform1i(un(scene,'uShadow'),0);for(let [buf,n] of [[meshBuf,count],[dynamicBuf,dynamicCount]]){if(!n)continue;gl.bindBuffer(gl.ARRAY_BUFFER,buf);let ids=[attr(scene,'aPos',3,40,0),attr(scene,'aNormal',3,40,12),attr(scene,'aColor',3,40,24),attr(scene,'aMat',1,40,36)];gl.drawArrays(gl.TRIANGLES,0,n);clearAttrs(ids)}particles(state,t,eye,vp,canvas.height);return true;
+ lastVP=vp;lastViewport=[W,H];gl.viewport(0,0,canvas.width,canvas.height);gl.clearColor(.57,.66,.69,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.disable(gl.CULL_FACE);gl.useProgram(scene);gl.uniformMatrix4fv(un(scene,'uVP'),false,vp);gl.uniformMatrix4fv(un(scene,'uLight'),false,light);gl.uniform3fv(un(scene,'uEye'),eye);gl.uniform1f(un(scene,'uFire'),state.fire/100);gl.uniform1f(un(scene,'uTime'),t/1000);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,tex);gl.uniform1i(un(scene,'uShadow'),0);for(let [buf,n] of [[meshBuf,count],[dynamicBuf,dynamicCount]]){if(!n)continue;gl.bindBuffer(gl.ARRAY_BUFFER,buf);let ids=[attr(scene,'aPos',3,40,0),attr(scene,'aNormal',3,40,12),attr(scene,'aColor',3,40,24),attr(scene,'aMat',1,40,36)];gl.drawArrays(gl.TRIANGLES,0,n);clearAttrs(ids)}particles(state,t,eye,vp,canvas.height);return true;
  }};
 }
 
