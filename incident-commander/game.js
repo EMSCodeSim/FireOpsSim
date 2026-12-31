@@ -1,7 +1,8 @@
 import {CREWS,ACTIONS,GOALS,create,available,action,assign,advance,finish,review,time} from './engine.js';
 import {createRenderer} from './renderer.js';
+import {createIncidentAudio} from './incident-audio.js';
 const $=id=>document.getElementById(id);
-let state=create(),angle=0,zoom=1;
+let state=create(),angle=0,zoom=1;const audio=createIncidentAudio();
 const canvas=$('scene'), ctx=canvas.getContext('2d');
 let W=0,H=0,dpr=1;
 let renderer=null;try{renderer=createRenderer(canvas,available)}catch{}
@@ -68,7 +69,7 @@ function resize(){let r=canvas.getBoundingClientRect();W=r.width;H=r.height;dpr=
 new ResizeObserver(resize).observe(canvas);
 let lastFrame=-Infinity;function frame(t){if(t-lastFrame>=33){paint(reduced?0:t);lastFrame=t}if(!reduced)requestAnimationFrame(frame)}
 requestAnimationFrame(frame);
-function render(){const active=document.activeElement?.id;$('clock').textContent=time(state.time);$('stage').textContent=state.ended?'COMPLETE':state.time?'OPERATIONS':'SIZE-UP';$('sceneStatus').textContent=state.ended?'EXERCISE COMPLETE':state.fire<=5?'CONTROLLED':state.fire>=80?'ESCALATING':state.time?'OPERATING':'ARRIVAL';$('viewLabel').textContent=views[angle];
+function render(){audio.sync(state);const active=document.activeElement?.id;$('clock').textContent=time(state.time);$('stage').textContent=state.ended?'COMPLETE':state.time?'OPERATIONS':'SIZE-UP';$('sceneStatus').textContent=state.ended?'EXERCISE COMPLETE':state.fire<=5?'CONTROLLED':state.fire>=80?'ESCALATING':state.time?'OPERATING':'ARRIVAL';$('viewLabel').textContent=views[angle];
  $('meters').replaceChildren();for(let [label,val,color] of [['Fire intensity',state.fire,'#ff7c54'],['Smoke',state.smoke,'#9aaeb9'],['Water reserve',state.water,'#62bae5'],['Occupant status',state.occupant,'#7fd7a5']]){let m=document.createElement('div');m.className='meter';let text=document.createElement('div'),l=document.createElement('span'),b=document.createElement('b');l.textContent=label;b.textContent=val+'%';text.append(l,b);let bar=document.createElement('div');bar.className='bar';let i=document.createElement('i');i.style.width=val+'%';i.style.background=color;bar.append(i);m.append(text,bar);$('meters').append(m)}
  $('actions').replaceChildren();for(let [id,label] of ACTIONS){let b=document.createElement('button');b.id='action-'+id;b.textContent=(state.flags[id]?'✓ ':'')+label;b.disabled=!!state.flags[id]||state.ended;b.onclick=()=>{action(state,id);render()};$('actions').append(b)}
  $('crews').replaceChildren();for(let c of CREWS){let row=document.createElement('div');row.className='crew';let info=document.createElement('div'),name=document.createElement('strong'),detail=document.createElement('small');name.textContent=c.name;detail.textContent=available(state,c.id)?c.type:state.aidAt===null?'Not requested':'En route';info.append(name,detail);let select=document.createElement('select');select.id='crew-'+c.id;select.setAttribute('aria-label','Assign '+c.name);for(let role of ['Available',...c.roles]){let o=document.createElement('option');o.textContent=role;o.value=role;select.append(o)}select.value=state.crews[c.id];select.disabled=state.ended||!available(state,c.id);select.onchange=()=>{assign(state,c.id,select.value);render()};row.append(info,select);$('crews').append(row)}
@@ -78,5 +79,6 @@ function render(){const active=document.activeElement?.id;$('clock').textContent
 }
 function showReview(){let r=review(state);$('result').textContent=r.reason;$('grade').textContent=r.score+'%';$('feedback').replaceChildren();for(let i of r.items){let p=document.createElement('p');p.textContent=(i.done?'✓ Completed — ':'○ Not completed — ')+i.label;$('feedback').append(p)}if(!$('review').open)$('review').showModal()}
 function restart(){state=create();angle=0;zoom=1;$('zoom').textContent='＋';if($('review').open)$('review').close();render()}
+$('sound').onclick=async()=>{let enabled=await audio.toggle(state);$('sound').textContent=enabled?'Sound on':'Sound off';$('sound').setAttribute('aria-pressed',String(enabled))};
 $('left').onclick=()=>{angle=(angle+3)%4;render()};$('right').onclick=()=>{angle=(angle+1)%4;render()};$('zoom').onclick=()=>{zoom=zoom===1?1.35:1;$('zoom').textContent=zoom===1?'＋':'−';paint(0)};$('advance').onclick=()=>{advance(state);render();if(state.ended)showReview()};$('finish').onclick=()=>{finish(state);render();showReview()};$('restart').onclick=()=>{if(state.ended||confirm('Restart this incident? Current progress will be lost.'))restart()};$('again').onclick=restart;$('closeReview').onclick=()=>$('review').close();render();
 
