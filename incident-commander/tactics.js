@@ -1,6 +1,6 @@
 // Fictional selectable map locations; these are game mechanics, not real incident tactics.
 export const SIDES=[
- {id:'alpha',label:'Alpha',point:[-3.25,1.70,3.5],finding:'Smoke and flame visible at an upper front window; reported occupant not yet located.'},
+ {id:'alpha',label:'Alpha',point:[-3.25,1.70,3.5],finding:'Front windows and entrance are visible; occupant location is unconfirmed.'},
  {id:'bravo',label:'Bravo',point:[4.35,-1.4,1.3],finding:'Exterior utility equipment and limited side access are visible.'},
  {id:'charlie',label:'Charlie',point:[0,-5.2,1.65],finding:'Rear yard is enclosed by a fence; rear access requires verification.'},
  {id:'delta',label:'Delta',point:[-5.2,-1.8,1.5],finding:'Adjacent residence is a potential exposure; conditions require reassessment.'}
@@ -8,6 +8,10 @@ export const SIDES=[
 export const POINTS=[
  {id:'attack-alpha',role:'Attack',label:'Alpha attack',short:'Attack · A',xyz:[-3,2.35,.12]},
  {id:'attack-bravo',role:'Attack',label:'Bravo attack',short:'Attack · B',xyz:[4.62,1.05,.12]},
+ {id:'attack-charlie',role:'Attack',label:'Charlie attack',short:'Attack · C',xyz:[.9,-5.85,.12]},
+ {id:'protect-west',role:'Exposure protection',label:'West exposure protection',short:'Protect W',xyz:[-9.3,-.4,.12]},
+ {id:'protect-east',role:'Exposure protection',label:'East exposure protection',short:'Protect E',xyz:[7.45,-.4,.12]},
+ {id:'search-charlie',role:'Search',label:'Charlie search',short:'Search · C',xyz:[-.9,-5.85,.12]},
  {id:'search-bravo',role:'Search',label:'Bravo search',short:'Search · B',xyz:[4.65,-.4,.12]},
  {id:'search-alpha',role:'Search',label:'Alpha search',short:'Search · A',xyz:[.8,2.15,.12]},
  {id:'water-hydrant',role:'Water supply',label:'Hydrant assignment',short:'Water',xyz:[-8.1,4.25,.12]},
