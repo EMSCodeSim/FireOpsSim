@@ -22,7 +22,7 @@ export const attackZone=point=>point==='attack-bravo'?'east':point==='attack-cha
 export const searchZone=point=>point==='search-bravo'?'east':point==='search-charlie'?'rear':'west';
 function coverage(zone,room){return zone===room.zone?1:zone==='rear'&&room.zone!=='rear'?.44:room.zone==='rear'?.40:.56}
 export function simulateTurn(s,emit){
- const d=s.incident,roles=Object.entries(s.crews),attack=roles.filter(([,r])=>r==='Attack').map(([id])=>attackZone(s.targets[id])),protect=roles.filter(([,r])=>r==='Exposure protection').map(([id])=>s.targets[id]==='protect-east'?'east':'west'),waterCrew=roles.some(([,r])=>r==='Water supply');
+ const d=s.incident,roles=Object.entries(s.crews).filter(([id])=>!s.commandBoard?.teams[id]?.relief),attack=roles.filter(([,r])=>r==='Attack').map(([id])=>attackZone(s.targets[id])),protect=roles.filter(([,r])=>r==='Exposure protection').map(([id])=>s.targets[id]==='protect-east'?'east':'west'),waterCrew=roles.some(([,r])=>r==='Water supply');
  const coord=s.flags.command&&s.flags.size&&s.flags.risk;
  if(waterCrew&&s.seed>=.72&&!d.supplyDipUsed&&s.time>=120){d.supplyDipUsed=true;d.supplyDipUntil=s.time+60;emit('Water supply: temporary game supply restriction. Reassess reserve and assignments.')}
  if(d.supplyDipUntil&&s.time===d.supplyDipUntil){emit('Water supply: temporary restriction cleared.');d.supplyDipUntil=0}
@@ -65,3 +65,4 @@ export function simulateTurn(s,emit){
 export function conditionSummary(s){let d=s.incident;return {origin:roomById(d.origin).name,occupant:roomById(d.occupantRoom).name,peakFire:Math.round(d.peakFire),peakExposure:Math.round(d.peakExposure),integrity:Math.round(d.integrity),failedWindows:d.failedWindows,roofFailed:d.roofFailed,spreadCount:d.spreadCount,peakRooms:d.peakRooms,waterRestriction:d.supplyDipUsed}}
 
 export function sideCondition(s,side){let r=ROOMS.filter(r=>side==='alpha'?r.side==='alpha':side==='charlie'?r.zone==='rear':side==='bravo'?r.zone==='east':r.zone==='west'),v=r.reduce((a,b)=>s.incident.rooms[a.id].fire>=s.incident.rooms[b.id].fire?a:b),data=s.incident.rooms[v.id],smoke=Math.max(...r.map(q=>s.incident.rooms[q.id].smoke)),broken=r.filter(q=>s.incident.rooms[q.id].windowFailed).length;return (data.fire>=15?'Visible fire indication: '+v.name.toLowerCase()+'.':smoke>=28?'Smoke visible in this area.':'No strong exterior fire indication in this area.')+(broken?' '+broken+' modeled window failure'+(broken===1?'':'s')+'.':'')}
+
