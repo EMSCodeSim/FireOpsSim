@@ -47,7 +47,7 @@ for i in range(0,52,13):
     t=Table(data,colWidths=[85,155,300],repeatRows=1); t.setStyle(TableStyle([('BACKGROUND',(0,0),(-1,0),colors.HexColor('#dce6ef')),('GRID',(0,0),(-1,-1),.35,colors.grey),('VALIGN',(0,0),(-1,-1),'TOP')])); story.append(t)
 pdf('2027-training-calendar.pdf',story)
 source=(root/'2027-instructor-workbook.html').read_text()
-articles=re.findall(r'<article>(.*?)</article>',source,re.S); assert len(articles)==52
+articles=re.findall(r'<article(?:\s[^>]*)?>(.*?)</article>',source,re.S); assert len(articles)==52
 story=[p('2027 Fire & EMS Instructor Workbook','Title'),p(notice),p(cta)]
 intro=source.split('<h2>Implementation guide</h2>',1)[1].split('<h2>Blank session documentation</h2>',1)[0]
 story.append(p('Implementation guide','Heading2'))
