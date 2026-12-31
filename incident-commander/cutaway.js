@@ -35,7 +35,7 @@ function couch(m,x,y){m.box(x,y,.13,1.9,.68,.36,'#667b7a');m.box(x,y+.53,.31,1.9
 function bed(m,x,y){m.box(x,y,.11,1.55,2.12,.27,'#797067');m.box(x+.05,y+.06,.38,1.45,2.0,.22,'#b1bec2');m.box(x+.06,y+.57,.61,1.43,1.46,.10,'#778d9d');for(let dx of [.14,.79])m.box(x+dx,y+.15,.61,.55,.40,.13,'#d0d8d5');m.box(x-.04,y-.04,.15,1.63,.14,.72,'#846f59')}
 function table(m,x,y){m.box(x,y,.63,1.15,.83,.13,'#a98b67');for(let dx of [.06,.99])for(let dy of [.06,.67])m.box(x+dx,y+dy,.1,.10,.10,.54,'#745f4f')}
 function cabinet(m,x,y,w,d){m.box(x,y,.10,w,d,.77,'#9f9480');m.box(x-.025,y-.025,.86,w+.05,d+.05,.10,'#656967');for(let i=.10;i<w-.12;i+=.45)m.box(x+i,y+d,.57,.22,.028,.045,'#d2cab6')}
-export function buildCutaway(s,floor,selected,crews=[],t=0,extraction=null){let m=new Mesh(),wall='#c9c5b6',edge='#8f9e9e',wood='#9c8262';
+export function buildCutaway(s,floor,selected,crews=[],t=0,extraction=null,thermalMaterials=false){let m=new Mesh(),wall='#c9c5b6',edge='#8f9e9e',wood='#9c8262';
  m.box(-4.75,-4.75,-.3,9.5,9.5,.30,'#4c5962',11);
  for(let r of ROOMS.filter(r=>r.floor===floor)){let a=layout[r.zone],v=s.incident.rooms[r.id],isKnown=known(s,r),tone=isKnown?(v.fire>=35?'#88513b':v.smoke>=35?'#756b5d':wood):'#697582';m.box(a.x,a.y,0,a.w,a.d,.07,tone,13);
  if(isKnown){let x=a.x+.15,y=a.y+.15;for(let i=.3;i<a.w-.1;i+=.55)m.box(a.x+i,a.y+.05,.07,.018,a.d-.10,.007,'#74644f');if(r.zone==='rear'){cabinet(m,x,y,a.w>5?3.6:1.9,.58);table(m,.65,-2.5)}else if(floor===2){bed(m,x+.26,y+.25);cabinet(m,a.x+a.w-.55,y+.25,.39,1.2)}else if(r.zone==='west'){couch(m,x+.25,y+.25);table(m,x+.7,y+1.45)}else{table(m,x+.65,y+.7);cabinet(m,a.x+a.w-.66,y+.15,.53,1.8)}}
@@ -53,7 +53,7 @@ export function buildCutaway(s,floor,selected,crews=[],t=0,extraction=null){let 
  for(let xx of [-3.5,-.55,2.55])m.box(xx,-4.72,.76,1.14,.08,.52,'#7e9eac',7);
  for(let c of crews){
   let hose=hoseFor(c,floor);if(hose?.length>1){m.path(hose,.065,'#d6ae4f',13);let p=hose.at(-1);m.tube([p[0],p[1],p[2]],[p[0],p[1]-.23,p[2]+.01],.075,.04,'#94a9b3',9)}
-  for(let j=0;j<2;j++){let local=new Mesh(),angle=c.searching?Math.sin(c.sweep*Math.PI*2+j)*.95:0,move=c.moving||c.searching;firefighter(local,0,0,j,false,t/450+j*.42,move&&!c.relief);if(c.searching)for(let k=0;k<local.data.length;k+=10)local.data[k+2]*=.74;m.place(local.data,c.x+(j-.5)*.53+(c.searching?Math.sin(c.sweep*Math.PI*2+j)*.38:0),c.y+(j%2)*.29,.07,angle)}
+  for(let j=0;j<2;j++){let local=new Mesh(),angle=c.searching?Math.sin(c.sweep*Math.PI*2+j)*.95:0,move=c.moving||c.searching;firefighter(local,0,0,j,false,t/450+j*.42,move&&!c.relief);if(c.searching)for(let k=0;k<local.data.length;k+=10)local.data[k+2]*=.74;if(thermalMaterials)for(let k=9;k<local.data.length;k+=10)local.data[k]=17;m.place(local.data,c.x+(j-.5)*.53+(c.searching?Math.sin(c.sweep*Math.PI*2+j)*.38:0),c.y+(j%2)*.29,.07,angle)}
   if(c.searching){let a=c.sweep*Math.PI*2,from=[c.x,c.y-.15,.54],end=[c.x+Math.sin(a)*1.12,c.y-Math.cos(a)*1.12,.1];m.tube(from,end,.015,.09,'#e2d6a0',8,8);m.ball(end[0],end[1],.12,.18,.18,.025,'#f0de9a',8,5)}
  }
  extractionMesh(m,extraction,t);
