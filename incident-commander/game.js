@@ -1,3 +1,4 @@
+import {createCutaway} from './cutaway.js';
 import {PRIORITIES,POSTURES} from './command-model.js';
 import {ROOMS,roomObservable,sideCondition,roomById} from './incident-model.js';
 import {CREWS,ACTIONS,GOALS,create,available,action,assign,advance,finish,review,time,inspectSide,placeApparatus,setPlan,recordAccountability,reassess,assignRoom} from './engine.js';
@@ -7,7 +8,8 @@ import {crewTarget} from './motion.js';
 import {createIncidentAudio} from './incident-audio.js';
 const $=id=>document.getElementById(id);
 for(let [id,opts] of [['planPrimary',PRIORITIES],['planSecondary',PRIORITIES],['planPosture',POSTURES]])for(let [value,label] of opts){let o=document.createElement('option');o.value=value;o.textContent=label;$(id).append(o)}
-let state=create(),angle=0,zoom=1,selected=null,mode='crew',floor=1,selectedRoom='lw',webglActive=false,markerPositions=[];const audio=createIncidentAudio();
+let state=create(),angle=0,zoom=1,selected=null,mode='crew',floor=1,selectedRoom='lw',interiorView='3d',cutawaySide=false,webglActive=false,markerPositions=[];const audio=createIncidentAudio();
+let cutaway=null;try{cutaway=createCutaway($('cutawayCanvas'))}catch{}if(!cutaway)interiorView='map';
 const canvas=$('scene'), ctx=canvas.getContext('2d');
 let W=0,H=0,dpr=1;
 let renderer=null;try{renderer=createRenderer(canvas,available)}catch{}
@@ -145,7 +147,17 @@ function renderInterior(){
  let current=CREWS.filter(c=>state.interior.targets[c.id]===r.id||state.interior.positions[c.id]===r.id);for(let c of current){let t=state.commandBoard.teams[c.id],status=t.relief?'Relief needed':state.interior.positions[c.id]!==r.id?'Order pending':state.crews[c.id]==='Search'&&v.searched?'Search reported':'Working / reported';let row=addText(detail,'div','room-crew-detail',c.name+' · '+state.crews[c.id]+' · '+status);if(state.interior.targets[c.id]===r.id&&!state.ended){let b=document.createElement('button');b.type='button';b.className='room-release';b.textContent='Return to exterior order';b.onclick=()=>{assign(state,c.id,state.crews[c.id],state.targets[c.id]);render()};row.append(b)}}
  let options=document.createElement('div');options.className='room-order-buttons';for(let c of CREWS.filter(c=>available(state,c.id))){for(let role of c.roles.filter(x=>x==='Attack'||x==='Search')){let b=document.createElement('button');b.id='room-order-'+c.id;b.type='button';b.textContent=c.name+' · '+role;b.disabled=state.ended||state.commandBoard.teams[c.id].relief||(role==='Search'&&v.searched)||(state.interior.targets[c.id]===r.id&&state.crews[c.id]===role);b.onclick=()=>{if(assignRoom(state,c.id,role,r.id))render()};options.append(b)}}detail.append(options);
  addText(detail,'p','room-note','Use the crew assignment list to return a crew to exterior duties or rehab.');
+ $('cutawayScene').hidden=interiorView!=='3d';$('mapScene').hidden=interiorView!=='map';$('cutawayView').setAttribute('aria-pressed',String(interiorView==='3d'));$('mapView').setAttribute('aria-pressed',String(interiorView==='map'));$('cutawayView').disabled=!cutaway;$('cutawayRotate').hidden=interiorView!=='3d';$('cutawayFloor').textContent=floor===1?'LOWER':'UPPER';
+ let labels=$('cutawayLabels');labels.replaceChildren();for(let room of ROOMS.filter(x=>x.floor===floor)){let value=d.rooms[room.id],b=document.createElement('button');b.id='cut-room-'+room.id;b.className='cut-room-label'+(roomKnown(room)&&value.fire>=35?' hot':'')+(value.searched?' searched':'');b.setAttribute('aria-pressed',String(room.id===selectedRoom));addText(b,'b','',room.zone[0].toUpperCase()+room.zone.slice(1));let subtitle=roomKnown(room)?(value.searched?(state.flags.search&&room.id===d.occupantRoom?'Occupant located':'Searched'):'F '+Math.round(value.fire)+'% · S '+Math.round(value.smoke)+'%'):'Not observed';let queued=CREWS.filter(c=>state.interior.targets[c.id]===room.id&&state.interior.positions[c.id]!==room.id).map(c=>c.id.toUpperCase()+' →');addText(b,'small','',subtitle+(queued.length?' · '+queued.join(' '):''));b.onclick=()=>{selectedRoom=room.id;renderInterior();$('cut-room-'+room.id)?.focus({preventScroll:true})};labels.append(b)}
+ paintCutaway(performance.now());
+
 }
+let cutawayLast=-Infinity;
+function paintCutaway(t){if(interiorView!=='3d'||!cutaway||!$('conditionPanel').open)return;let el=$('cutawayScene'),box=el.getBoundingClientRect();if(!box.width||!box.height)return;let frame;try{frame=cutaway.draw(state,floor,selectedRoom,t,cutawaySide)}catch{cutaway=null}if(!frame){interiorView='map';cutaway=null;renderInterior();return}for(let r of frame.rooms){let b=$('cut-room-'+r.id);if(b){b.style.left=r.point[0]+'%';b.style.top=r.point[1]+'%'}}
+ let root=$('cutawayCrew');let ids=new Set(frame.crews.map(c=>c.id));for(let old of [...root.children])if(!ids.has(old.dataset.crew))old.remove();for(let c of frame.crews){let mark=[...root.children].find(x=>x.dataset.crew===c.id);if(!mark){mark=document.createElement('span');mark.dataset.crew=c.id;root.append(mark)}mark.className='cutaway-crew'+(c.relief?' relief':'');mark.textContent=c.label+(c.relief?' !':'');mark.style.left=c.point[0]+'%';mark.style.top=c.point[1]+'%';}
+}
+function cutawayLoop(t){if(t-cutawayLast>100){let b=$('cutawayScene').getBoundingClientRect();if(b.bottom>0&&b.top<innerHeight)paintCutaway(t);cutawayLast=t}if(!reduced)requestAnimationFrame(cutawayLoop)}
+$('cutawayView').onclick=()=>{if(cutaway){interiorView='3d';renderInterior()}};$('mapView').onclick=()=>{interiorView='map';renderInterior()};$('cutawayRotate').onclick=()=>{cutawaySide=!cutawaySide;paintCutaway(performance.now())};$('conditionPanel').addEventListener('toggle',()=>{if($('conditionPanel').open)paintCutaway(performance.now())});requestAnimationFrame(cutawayLoop);
 for(let f of [1,2])$('floor'+f).onclick=()=>{floor=f;selectedRoom=f===1?'lw':'uw';renderInterior()};
 if(matchMedia('(max-width:900px)').matches)$('conditionPanel').open=false;
 function openPlan(){let p=state.commandBoard.plan;$('planPrimary').value=p?.primary||'';$('planSecondary').value=p?.secondary||'';$('planPosture').value=p?.posture||'';$('planError').textContent='';$('planDialog').showModal()}
