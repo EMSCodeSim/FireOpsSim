@@ -1,8 +1,10 @@
 import {CREWS,ACTIONS,GOALS,create,available,action,assign,advance,finish,review,time} from './engine.js';
+import {createRenderer} from './renderer.js';
 const $=id=>document.getElementById(id);
 let state=create(),angle=0,zoom=1;
 const canvas=$('scene'), ctx=canvas.getContext('2d');
 let W=0,H=0,dpr=1;
+let renderer=null;try{renderer=createRenderer(canvas,available)}catch{}
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const views=['ALPHA SIDE','BRAVO SIDE','CHARLIE SIDE','DELTA SIDE'];
 let polygons=[], strokes=[],camera=0;
@@ -41,7 +43,7 @@ function truck(x,y,type,id){let w=type==='medic'?3.4:4.55,d=1.65,red=type==='med
 }
 function person(x,y,color='#d3b36a'){box(x-.13,y-.11,0,.11,.17,.35,'#29313a');box(x+.02,y-.11,0,.11,.17,.35,'#29313a');box(x-.17,y-.14,.3,.34,.28,.42,color);box(x-.15,y-.15,.43,.3,.31,.075,'#e7ee9e');box(x-.11,y-.1,.72,.22,.2,.19,'#d4aa72');box(x-.17,y-.15,.87,.34,.29,.1,'#f2c34d');}
 function hose(points,color){line(points.map(p=>[p[0],p[1],.09]),color,3)}
-function paint(t){if(!W||!H)return;polygons=[];camera=Math.PI/5+angle*Math.PI/2;let grad=ctx.createLinearGradient(0,0,0,H);grad.addColorStop(0,'#a7b6bb');grad.addColorStop(1,'#536c72');ctx.fillStyle=grad;ctx.fillRect(0,0,W,H);
+function paint(t){if(!W||!H)return;if(renderer){try{if(renderer.draw(state,angle,zoom,t,W,H,dpr))return;}catch{canvas.style.opacity='1';const overlay=canvas.nextElementSibling;if(overlay?.tagName==='CANVAS')overlay.style.display='none';renderer=null;}}polygons=[];camera=Math.PI/5+angle*Math.PI/2;let grad=ctx.createLinearGradient(0,0,0,H);grad.addColorStop(0,'#a7b6bb');grad.addColorStop(1,'#536c72');ctx.fillStyle=grad;ctx.fillRect(0,0,W,H);
  ground();for(let o of polygons){ctx.beginPath();o.p.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.closePath();ctx.fillStyle=o.color;ctx.fill();}polygons=[];house(-5,-5,9,6.5,4.25,true);house(-17,-6,7,6,3.4);house(9,-7,7,6,3.3);
  for(let [x,y,h] of [[-8,-8,4.6],[7,-7,4.6],[-11,2,3.8],[9,2.5,4.1],[-18,3,3.9],[18,0,4.5],[-3,-10,3.4],[5,-12,4]])tree(x,y,h);
  // hydrant, driveway, apparatus and response crews
