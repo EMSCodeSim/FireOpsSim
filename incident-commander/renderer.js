@@ -1,3 +1,4 @@
+import {createAnimator,hosePath} from './motion.js';
 // Original WebGL renderer for First Due. The existing Canvas renderer remains the fallback.
 const V=(x,y,z)=>[x,y,z], add=(a,b)=>a.map((x,i)=>x+b[i]), sub=(a,b)=>a.map((x,i)=>x-b[i]), mul=(a,k)=>a.map(x=>x*k), dot=(a,b)=>a.reduce((s,x,i)=>s+x*b[i],0), cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]], norm=a=>mul(a,1/(Math.hypot(...a)||1));
 const color=h=>[parseInt(h.slice(1,3),16)/255,parseInt(h.slice(3,5),16)/255,parseInt(h.slice(5,7),16)/255];
@@ -7,6 +8,7 @@ function perspective(fov,asp,n,f){let g=1/Math.tan(fov/2);return new Float32Arra
 function ortho(l,r,b,t,n,f){return new Float32Array([2/(r-l),0,0,0,0,2/(t-b),0,0,0,0,-2/(f-n),0,-(r+l)/(r-l),-(t+b)/(t-b),-(f+n)/(f-n),1])}
 class Mesh{
  constructor(){this.data=[]}
+ place(v,x,y,z=0,angle=0){let c=Math.cos(angle),s=Math.sin(angle);for(let i=0;i<v.length;i+=10)this.data.push(x+c*v[i]-s*v[i+1],y+s*v[i]+c*v[i+1],z+v[i+2],c*v[i+3]-s*v[i+4],s*v[i+3]+c*v[i+4],v[i+5],v[i+6],v[i+7],v[i+8],v[i+9])}
  tri(a,b,c,hex,m=0,n=null){const N=n||norm(cross(sub(b,a),sub(c,a))),C=typeof hex==='string'?color(hex):hex;for(let p of [a,b,c])this.data.push(...p,...N,...C,m)}
  face(a,b,c,d,h,m=0){this.tri(a,b,c,h,m);this.tri(a,c,d,h,m)}
  box(x,y,z,w,d,h,c,m=0){let a=V(x,y,z),b=V(x+w,y,z),C=V(x+w,y+d,z),e=V(x,y+d,z),A=V(x,y,z+h),B=V(x+w,y,z+h),D=V(x+w,y+d,z+h),E=V(x,y+d,z+h);this.face(a,b,B,A,c,m);this.face(b,C,D,B,c,m);this.face(C,e,E,D,c,m);this.face(e,a,A,E,c,m);this.face(A,B,D,E,c,m);this.face(e,C,b,a,c,m)}
@@ -89,13 +91,19 @@ function truck(m,x,y,kind){
  if(kind==='truck'){for(let dy of [.47,1.25])m.box(x+1.80,y+dy,2.06,w-1.98,.09,.13,'#bec8ca',MAT.chrome);for(let xx=x+1.90;xx<x+w-.19;xx+=.28)m.box(xx,y+.47,2.08,.075,.88,.07,'#c1c7c5',MAT.chrome)}
  else if(kind==='engine'){m.box(x+1.95,y+.24,2,1.08,1.4,.14,'#9f9b8d',MAT.metal);for(let i=0;i<6;i++)m.tube(V(x+3.13,y+.25+i*.25,2.05),V(x+w-.15,y+.25+i*.25,2.05),.085,.085,'#bca665',MAT.wood,8)}
 }
-function firefighter(m,x,y,seed,medic=false){let z=.04,c=medic?'#3d5264':'#b39a62',dark='#33383a';for(let d of [-.11,.11]){m.box(x+d-.08,y-.10,z,.15,.26,.12,dark);m.tube(V(x+d,y,z+.13),V(x+d*.75,y,z+.55),.085,.10,c,0,8);m.tube(V(x+d,y,z+.22),V(x+d,y,z+.30),.089,.089,'#c9db94',MAT.glow,8)}
- m.ball(x,y,z+.70,.21,.135,.23,c,0,6);m.tube(V(x-.17,y,z+.69),V(x-.30,y+.04,z+.47),.082,.066,c,0,8);m.tube(V(x+.17,y,z+.69),V(x+.27,y+.08,z+.51),.082,.066,c,0,8);
- m.box(x-.13,y-.20,z+.49,.26,.11,.37,'#303c3d',MAT.metal);m.tube(V(x,y-.22,z+.49),V(x,y-.22,z+.91),.085,.085,'#acb1a2',MAT.metal,10);
- m.ball(x,y,z+.99,.115,.105,.13,'#a67c57',0,6);m.ball(x,y,z+1.075,.19,.16,.09,medic?'#dde0d8':'#dcb03a',MAT.metal,6);m.tube(V(x,y,z+1.02),V(x,y,z+1.06),.205,.185,medic?'#deded7':'#ddb23d',MAT.metal,14);m.box(x-.16,y+.125,z+.61,.32,.015,.07,'#d0e5a0',MAT.glow);
+function firefighter(m,x,y,seed,medic=false,step=0,walking=false){let z=.04,c=medic?'#3d5264':'#b39a62',dark='#33383a',swing=walking?Math.sin(step*Math.PI*2)*.19:0,bob=walking?Math.abs(Math.sin(step*Math.PI*2))*.045:0;
+ for(let [i,d] of [-.11,.11].entries()){let foot=(i?1:-1)*swing, knee=foot*.44, lift=walking?Math.max(0,Math.cos(step*Math.PI*2+i*Math.PI))*.10:0;
+ m.box(x+d-.08,y+foot-.10,z+lift,.15,.26,.12,dark);
+ m.tube(V(x+d,y+foot,z+.13+lift),V(x+d,y+knee,z+.32),.080,.083,c,0,7);
+ m.tube(V(x+d,y+knee,z+.28),V(x+d*.75,y,z+.55+bob),.083,.10,c,0,7);
+ m.tube(V(x+d,y+foot*.77,z+.21+lift),V(x+d,y+foot*.62,z+.27+lift),.087,.087,'#c9db94',MAT.glow,7)}
+ m.ball(x,y,z+.70+bob,.21,.135,.23,c,0,5);
+ m.tube(V(x-.17,y,z+.69+bob),V(x-.29,y-swing*.72+.04,z+.47+bob),.079,.066,c,0,7);m.tube(V(x+.17,y,z+.69+bob),V(x+.27,y+swing*.72+.08,z+.51+bob),.079,.066,c,0,7);
+ m.box(x-.13,y-.20,z+.49+bob,.26,.11,.37,'#303c3d',MAT.metal);m.tube(V(x,y-.22,z+.49+bob),V(x,y-.22,z+.91+bob),.085,.085,'#acb1a2',MAT.metal,8);
+ m.ball(x,y,z+.99+bob,.115,.105,.13,'#a67c57',0,5);m.ball(x,y,z+1.075+bob,.19,.16,.09,medic?'#dde0d8':'#dcb03a',MAT.metal,5);m.tube(V(x,y,z+1.02+bob),V(x,y,z+1.06+bob),.205,.185,medic?'#deded7':'#ddb23d',MAT.metal,12);m.box(x-.16,y+.125,z+.61+bob,.32,.015,.07,'#d0e5a0',MAT.glow);
 }
 function hydrant(m,x,y){m.tube(V(x,y,.05),V(x,y,.66),.16,.16,'#caa344',MAT.metal,12);m.ball(x,y,.66,.18,.17,.15,'#d2ab42',MAT.metal,6);m.tube(V(x-.25,y,.45),V(x+.25,y,.45),.10,.10,'#c7a14b',MAT.metal,10)}
-export function buildWorld(state,available){
+function buildStaticWorld(){
  let m=new Mesh();m.quad(-70,-70,-.08,140,140,'#6f7957',MAT.grass);
  m.quad(-70,4.9,-.02,140,8.4,'#383c3d',MAT.asphalt);
  m.box(-70,4.68,-.015,140,.22,.13,'#b2b1a4',MAT.concrete);m.box(-70,13.3,-.015,140,.22,.13,'#a7a79c',MAT.concrete);
@@ -112,16 +120,26 @@ export function buildWorld(state,available){
  for(let [x,y,h] of [[-8,-8,4.9],[7,-7,5.1],[-11,2,4.2],[8,2.6,4.5],[-18,3,4], [18,.2,4.8],[-3,-10,4.1],[5,-12,4.5],[-24,-4,5.2],[22,-4,5.3],[24,15,5.5],[-21,15,5]])tree(m,x,y,h,x);
  for(let i=0;i<26;i++){let x=-24+rng(i)*48,y=-15+rng(i+30)*3;bush(m,x,y,.4+rng(i+70)*.5,i)}
  car(m,13,-.3,'#737f91');car(m,-18,14.8,'#92948f');
- truck(m,-7.9,6.05,'engine');truck(m,2.3,10.5,'truck');
- if(available(state,'e2'))truck(m,-15,10.5,'engine');if(available(state,'m1'))truck(m,7.7,6.05,'medic');
- hydrant(m,-8.2,3.75);
- let roles=Object.values(state.crews);
- if(roles.includes('Water supply'))m.path([V(-8.2,3.75,.23),V(-8,4.2,.10),V(-8.15,5.3,.055),V(-7,7.85,.06),V(-3.9,7.85,.40)],.075,'#4f9bc0',MAT.metal);
- if(roles.includes('Attack'))m.path([V(-3.8,7.86,.25),V(-2.5,6.2,.05),V(-2.0,4.8,.055),V(-1.9,2.85,.055),V(-3,2.15,.25)],.065,'#cfb448',MAT.metal);
- Object.entries(state.crews).forEach(([id,role],i)=>{if(!available(state,id))return;const pos=role==='Attack'?[-3,2.35]:role==='Search'?[4.65,-.4]:role==='Water supply'?[-8.1,4.25]:role==='Backup'?[-1,3.15]:role==='Medical care'?[6.1,4]:role==='Exposure check'?[-6.6,-2]:role==='Rehab'?[8.3,5]:[[-5.4,8.25],[3.65,9.88],[-10.4,10],[8,8.2]][i];for(let j=0;j<(id==='t1'?4:id==='m1'?2:3);j++)firefighter(m,pos[0]+(j%2)*.46+i*.12,pos[1]+Math.floor(j/2)*.54,j,id==='m1')});
- if(state.flags.search){m.box(6.4,3.0,.29,1.35,.48,.12,'#c8ad55',MAT.metal);for(let xx of [6.55,7.55])for(let yy of [3.08,3.36])m.tube(V(xx,yy,.09),V(xx,yy+.06,.09),.095,.095,'#313b3e',0,10);m.ball(6.61,3.25,.47,.13,.12,.13,'#dfba90',0,6);m.box(6.74,3.07,.43,.83,.35,.13,'#68828b',0)}
+ hydrant(m,-8.2,3.75);return new Float32Array(m.data);
+}
+const modelCache=new Map();
+function model(key,fn){if(!modelCache.has(key)){let m=new Mesh();fn(m);modelCache.set(key,new Float32Array(m.data))}return modelCache.get(key)}
+function crewModel(m,p){let medic=p.id==='m1',phase=Math.floor(p.step*8)%8,walking=p.moving,key='crew:'+medic+':'+walking+':'+phase;m.place(model(key,o=>firefighter(o,0,0,0,medic,phase/8,walking)),p.x,p.y,0,p.heading)}
+function buildAnimatedWorld(frame){let m=new Mesh();
+ for(let p of frame.trucks){let kind=p.id==='m1'?'medic':p.id==='t1'?'truck':'engine';m.place(model('truck:'+kind,o=>truck(o,0,0,kind)),p.x,p.y)}
+ let water=[V(-8.2,3.75,.23),V(-8,4.2,.10),V(-8.15,5.3,.055),V(-7,7.85,.06),V(-3.9,7.85,.40)],attack=[V(-3.8,7.86,.25),V(-2.5,6.2,.05),V(-2.0,4.8,.055),V(-1.9,2.85,.055),V(-3,2.15,.25)];
+ if(frame.hose.water>0)m.path(hosePath(water,frame.hose.water),.075,'#4f9bc0',MAT.metal);
+ if(frame.hose.attack>0)m.path(hosePath(attack,frame.hose.attack),.065,'#cfb448',MAT.metal);
+ let res=frame.rescue,escort=res?.moving?(res.transferred?'m1':'t1'):null;
+ for(let p of frame.people)if(!(escort===p.id&&p.j<2))crewModel(m,p);
+ if(res&&(!res.transferred||res.moving)){
+  const angle=res.heading-Math.PI/2;
+  m.place(model('stretcher',o=>{o.box(-.68,-.24,.68,1.36,.48,.10,'#c8ad55',MAT.metal);for(let xx of [-.52,.52])for(let yy of [-.16,.16]){o.tube(V(xx,yy,.10),V(xx,yy,.62),.035,.035,'#b5bfc1',MAT.chrome,6);o.tube(V(xx,yy-.03,.10),V(xx,yy+.03,.10),.095,.095,'#313b3e',0,10)}o.ball(-.49,0,.86,.13,.12,.13,'#dfba90',0,5);o.box(-.36,-.17,.80,.96,.34,.13,'#68828b',0);}),res.x,res.y,0,angle);
+  if(escort){for(let i of [0,1]){let off=(i?1:-1)*.72;crewModel(m,{id:escort,x:res.x+Math.cos(angle)*off,y:res.y+Math.sin(angle)*off,heading:res.heading,step:res.progress*18%1,moving:true})}}
+ }
  return new Float32Array(m.data);
 }
+export function buildWorld(state,available){let a=buildStaticWorld(),b=buildAnimatedWorld(createAnimator(available,true).update(state,0)),out=new Float32Array(a.length+b.length);out.set(a);out.set(b,a.length);return out}
 
 const vert=`attribute vec3 aPos,aNormal,aColor;attribute float aMat;uniform mat4 uVP,uLight;varying vec3 vP,vN,vC;varying float vM;varying vec4 vShadow;void main(){vP=aPos;vN=aNormal;vC=aColor;vM=aMat;vShadow=uLight*vec4(aPos,1.);gl_Position=uVP*vec4(aPos,1.);}`;
 const frag=`precision highp float;varying vec3 vP,vN,vC;varying float vM;varying vec4 vShadow;uniform sampler2D uShadow;uniform vec3 uEye;uniform float uFire;uniform float uTime;float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}float shadow(vec3 n){vec3 p=vShadow.xyz/vShadow.w*.5+.5;if(p.x<.002||p.x>.998||p.y<.002||p.y>.998||p.z>1.)return 1.;float sum=0.;for(int x=-1;x<=1;x++){for(int y=-1;y<=1;y++){vec2 s=texture2D(uShadow,p.xy+vec2(float(x),float(y))/1024.).rg;float depth=s.x+s.y/255.;sum+=step(p.z-.0017,depth);}}return sum/9.;}
@@ -131,40 +149,45 @@ void main(){vec3 n=normalize(vN)*(gl_FrontFacing?1.:-1.);vec3 c=vC;float m=vM;fl
 const shadowVert=`attribute vec3 aPos;uniform mat4 uLight;void main(){gl_Position=uLight*vec4(aPos,1.);}`;
 const shadowFrag=`precision highp float;void main(){float d=gl_FragCoord.z;gl_FragColor=vec4(floor(d*255.)/255.,fract(d*255.),0.,1.);}`;
 const partVert=`attribute vec3 aPos;attribute vec3 aInfo;uniform mat4 uVP;uniform float uScale;varying vec3 vInfo;void main(){gl_Position=uVP*vec4(aPos,1.);gl_PointSize=clamp(aInfo.x*uScale/max(gl_Position.w,2.),2.,180.);vInfo=aInfo;}`;
-const partFrag=`precision mediump float;varying vec3 vInfo;void main(){vec2 p=gl_PointCoord*2.-1.;float d=length(p);if(d>1.)discard;float soft=pow(max(0.,1.-d*d),2.2);vec3 c;float a;if(vInfo.z<.5){float swirl=.86+.09*sin(p.x*11.+p.y*8.)+.05*cos(p.y*18.-p.x*3.);c=mix(vec3(.12,.13,.14),vec3(.49,.48,.46),min(1.,d*.93+vInfo.y*.10));a=soft*vInfo.y*swirl;}else if(vInfo.z<1.5){float f=max(0.,1.-abs(p.x)*1.4-abs(p.y+.13)*.7);c=mix(vec3(1.,.17,.014),vec3(1.,.91,.31),pow(soft,2.));a=soft*f*vInfo.y;}else {c=vInfo.z<2.5?vec3(1.,.05,.025):vec3(.25,.65,1.);a=soft*vInfo.y;}gl_FragColor=vec4(c,a);}`;
+const partFrag=`precision mediump float;varying vec3 vInfo;void main(){vec2 p=gl_PointCoord*2.-1.;float d=length(p);if(d>1.)discard;float soft=pow(max(0.,1.-d*d),2.2);vec3 c;float a;if(vInfo.z<.5){float swirl=.86+.09*sin(p.x*11.+p.y*8.)+.05*cos(p.y*18.-p.x*3.);c=mix(vec3(.12,.13,.14),vec3(.49,.48,.46),min(1.,d*.93+vInfo.y*.10));a=soft*vInfo.y*swirl;}else if(vInfo.z<1.5){float f=max(0.,1.-abs(p.x)*1.4-abs(p.y+.13)*.7);c=mix(vec3(1.,.17,.014),vec3(1.,.91,.31),pow(soft,2.));a=soft*f*vInfo.y;}else {c=vInfo.z>3.5?vec3(.68,.87,1.):vInfo.z<2.5?vec3(1.,.05,.025):vec3(.25,.65,1.);a=soft*vInfo.y;}gl_FragColor=vec4(c,a);}`;
 function program(gl,v,f){let compile=(type,src)=>{let s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s};let p=gl.createProgram(),vs=compile(gl.VERTEX_SHADER,v),fs=compile(gl.FRAGMENT_SHADER,f);gl.attachShader(p,vs);gl.attachShader(p,fs);gl.linkProgram(p);gl.deleteShader(vs);gl.deleteShader(fs);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p));return p}
 export function createRenderer(fallback,available){
  let canvas=document.createElement('canvas');canvas.setAttribute('aria-hidden','true');canvas.style.cssText='position:absolute;inset:0;width:100%;height:100%;pointer-events:none';let gl=canvas.getContext('webgl',{alpha:false,antialias:true,depth:true,powerPreference:'low-power'});if(!gl)return null;
- let scene,shadow,part,tex,fbo,rb,meshBuf,particleBuf;try{
+ let scene,shadow,part,tex,fbo,rb,meshBuf,dynamicBuf,particleBuf;try{
  scene=program(gl,vert,frag);shadow=program(gl,shadowVert,shadowFrag);part=program(gl,partVert,partFrag);
- meshBuf=gl.createBuffer();particleBuf=gl.createBuffer();tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tex);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1024,1024,0,gl.RGBA,gl.UNSIGNED_BYTE,null);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+ meshBuf=gl.createBuffer();dynamicBuf=gl.createBuffer();particleBuf=gl.createBuffer();tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tex);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1024,1024,0,gl.RGBA,gl.UNSIGNED_BYTE,null);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
  fbo=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,fbo);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,tex,0);rb=gl.createRenderbuffer();gl.bindRenderbuffer(gl.RENDERBUFFER,rb);gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT16,1024,1024);gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,rb);if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw Error('Shadow framebuffer unavailable');gl.bindFramebuffer(gl.FRAMEBUFFER,null);
  }catch(e){return null}
  fallback.insertAdjacentElement('afterend',canvas);
  fallback.style.opacity='0';
- let lost=false, signature='',count=0,oldW=0,oldH=0;
+ let lost=false, count=0,dynamicCount=0,oldW=0,oldH=0,lastUpdate=-Infinity,lastShadow=-Infinity,lastSignature='',reduced=matchMedia('(prefers-reduced-motion: reduce)').matches,animator=createAnimator(available,reduced),frame=null;const staticMesh=buildStaticWorld();gl.bindBuffer(gl.ARRAY_BUFFER,meshBuf);gl.bufferData(gl.ARRAY_BUFFER,staticMesh,gl.STATIC_DRAW);count=staticMesh.length/10;
  canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();lost=true;canvas.style.display='none';fallback.style.opacity='1'});
  // Keep the existing renderer active if a graphics context is lost.
  let light=multiply(ortho(-35,35,-35,35,1,120),look([-30,-25,55],[0,1,0]));
  const un=(p,n)=>gl.getUniformLocation(p,n);
  const attr=(p,n,size,stride,offset)=>{let loc=gl.getAttribLocation(p,n);if(loc>=0){gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,size,gl.FLOAT,false,stride,offset)}return loc};
  const clearAttrs=ids=>ids.forEach(i=>{if(i>=0)gl.disableVertexAttribArray(i)});
- function rebuild(state){
-  const vertices=buildWorld(state,available);count=vertices.length/10;gl.bindBuffer(gl.ARRAY_BUFFER,meshBuf);gl.bufferData(gl.ARRAY_BUFFER,vertices,gl.STATIC_DRAW);
-  gl.bindFramebuffer(gl.FRAMEBUFFER,fbo);gl.viewport(0,0,1024,1024);gl.clearColor(1,1,1,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.disable(gl.BLEND);gl.useProgram(shadow);gl.uniformMatrix4fv(un(shadow,'uLight'),false,light);let a=attr(shadow,'aPos',3,40,0);gl.drawArrays(gl.TRIANGLES,0,count);clearAttrs([a]);gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+ function shadowPass(){
+  gl.bindFramebuffer(gl.FRAMEBUFFER,fbo);gl.viewport(0,0,1024,1024);gl.clearColor(1,1,1,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.disable(gl.BLEND);gl.useProgram(shadow);gl.uniformMatrix4fv(un(shadow,'uLight'),false,light);
+  for(let [buf,n] of [[meshBuf,count],[dynamicBuf,dynamicCount]]){if(!n)continue;gl.bindBuffer(gl.ARRAY_BUFFER,buf);let a=attr(shadow,'aPos',3,40,0);gl.drawArrays(gl.TRIANGLES,0,n);clearAttrs([a])}gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+ }
+ function updateWorld(state,t){let signature=JSON.stringify([state.crews,state.flags.search,state.flags.medical,available(state,'e2'),available(state,'m1'),state.ended,state.water,state.fire]);
+ let next=animator.update(state,t);let moving=next.animating||frame?.animating, settled=!!frame?.animating&&!next.animating;frame=next;
+ if(signature!==lastSignature||settled||moving&&t-lastUpdate>65){lastSignature=signature;lastUpdate=t;let vertices=buildAnimatedWorld(frame);dynamicCount=vertices.length/10;gl.bindBuffer(gl.ARRAY_BUFFER,dynamicBuf);gl.bufferData(gl.ARRAY_BUFFER,vertices,gl.DYNAMIC_DRAW);if(t-lastShadow>100||lastShadow===-Infinity||!moving||settled){shadowPass();lastShadow=t}}
  }
  function particles(state,t,eye,VP,H){let a=[],time=t/1000,fire=state.fire/100,smoke=state.smoke/100,addP=(x,y,z,s,opacity,kind)=>a.push({p:[x,y,z,s,opacity,kind],d:(x-eye[0])**2+(y-eye[1])**2+(z-eye[2])**2});
  if(smoke>.01)for(let i=0;i<86;i++){let p=(time*.105+i/86)%1,r=rng(i+12),s=rng(i+37);let z=3.75+p*9.4,x=-3.1+p*4.3+Math.sin(p*9+i*2.7)*(.25+p*.85),y=1.52-p*1.7+(r-.5)*(1.0+p*2.9);addP(x,y,z,(1.1+p*4.0)*(.7+s*.6),smoke*(.42+.35*(1-p))*(1-p*.75),0)}
  if(fire>.05)for(let i=0;i<28;i++){let p=(time*(.65+rng(i)*.8)+rng(i+44))%1,base=i%3===0?3.70:3.02;addP(-3.55+rng(i+81)*.85+Math.sin(p*5+i)*.15,1.70+p*.14,base+p*(.8+fire*1.55),(.50+1.0*fire)*(1-p*.40),Math.min(1,fire*1.6)*(1-p*.60),1)}
- let blink=(Math.sin(time*12)>0)?1:.13;for(let [x,y,on] of [[-7.9,6.05,true],[2.3,10.5,true],[-15,10.5,available(state,'e2')],[7.7,6.05,available(state,'m1')]])if(on){addP(x+.54,y+.38,2.2,.63,.60*blink,2);addP(x+.88,y+1.55,2.2,.59,.53*(1.13-blink),3)}
+ let blink=(Math.sin(time*12)>0)?1:.13;for(let {x,y} of frame.trucks){addP(x+.54,y+.38,2.2,.63,.60*blink,2);addP(x+.88,y+1.55,2.2,.59,.53*(1.13-blink),3)}
+ if(frame.waterActive)for(let i=0;i<30;i++){let p=(time*2.7+i/30)%1;addP(-3+(rng(i+211)-.5)*p*.35,2.15-p*.49+(rng(i+304)-.5)*p*.2,.72+p*2.95+Math.sin(p*Math.PI)*.35,.10+p*.16,.65*(1-p*.5),4)}
  a.sort((x,y)=>y.d-x.d);let data=new Float32Array(a.flatMap(o=>o.p));gl.bindBuffer(gl.ARRAY_BUFFER,particleBuf);gl.bufferData(gl.ARRAY_BUFFER,data,gl.DYNAMIC_DRAW);gl.useProgram(part);gl.uniformMatrix4fv(un(part,'uVP'),false,VP);gl.uniform1f(un(part,'uScale'),H/(2*Math.tan(.40)));let ids=[attr(part,'aPos',3,24,0),attr(part,'aInfo',3,24,12)];gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);gl.drawArrays(gl.POINTS,0,a.length);gl.depthMask(true);gl.disable(gl.BLEND);clearAttrs(ids);
  }
  return {draw(state,angle,zoom,t,W,H,dpr){
  if(lost||gl.isContextLost())return false;
  let r=Math.min(dpr,1.7);if(W!==oldW||H!==oldH){oldW=W;oldH=H;canvas.width=Math.round(W*r);canvas.height=Math.round(H*r)}
- let next=JSON.stringify([state.crews,state.flags.search,available(state,'e2'),available(state,'m1')]);if(next!==signature){signature=next;rebuild(state)}
+ let now=performance.now();updateWorld(state,now);t=reduced?0:now;
  let a=.53+angle*Math.PI/2,dist=38/zoom,center=[0,2.7,1.3],eye=[center[0]+Math.sin(a)*dist*.80,center[1]+Math.cos(a)*dist*.80,center[2]+dist*.63],vp=multiply(perspective(.80,W/H,.5,170),look(eye,center));
- gl.viewport(0,0,canvas.width,canvas.height);gl.clearColor(.57,.66,.69,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.disable(gl.CULL_FACE);gl.useProgram(scene);gl.uniformMatrix4fv(un(scene,'uVP'),false,vp);gl.uniformMatrix4fv(un(scene,'uLight'),false,light);gl.uniform3fv(un(scene,'uEye'),eye);gl.uniform1f(un(scene,'uFire'),state.fire/100);gl.uniform1f(un(scene,'uTime'),t/1000);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,tex);gl.uniform1i(un(scene,'uShadow'),0);gl.bindBuffer(gl.ARRAY_BUFFER,meshBuf);let ids=[attr(scene,'aPos',3,40,0),attr(scene,'aNormal',3,40,12),attr(scene,'aColor',3,40,24),attr(scene,'aMat',1,40,36)];gl.drawArrays(gl.TRIANGLES,0,count);clearAttrs(ids);particles(state,t,eye,vp,canvas.height);return true;
+ gl.viewport(0,0,canvas.width,canvas.height);gl.clearColor(.57,.66,.69,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.disable(gl.CULL_FACE);gl.useProgram(scene);gl.uniformMatrix4fv(un(scene,'uVP'),false,vp);gl.uniformMatrix4fv(un(scene,'uLight'),false,light);gl.uniform3fv(un(scene,'uEye'),eye);gl.uniform1f(un(scene,'uFire'),state.fire/100);gl.uniform1f(un(scene,'uTime'),t/1000);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,tex);gl.uniform1i(un(scene,'uShadow'),0);for(let [buf,n] of [[meshBuf,count],[dynamicBuf,dynamicCount]]){if(!n)continue;gl.bindBuffer(gl.ARRAY_BUFFER,buf);let ids=[attr(scene,'aPos',3,40,0),attr(scene,'aNormal',3,40,12),attr(scene,'aColor',3,40,24),attr(scene,'aMat',1,40,36)];gl.drawArrays(gl.TRIANGLES,0,n);clearAttrs(ids)}particles(state,t,eye,vp,canvas.height);return true;
  }};
 }
 
