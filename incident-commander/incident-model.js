@@ -22,7 +22,7 @@ export const attackZone=point=>point==='attack-bravo'?'east':point==='attack-cha
 export const searchZone=point=>point==='search-bravo'?'east':point==='search-charlie'?'rear':'west';
 function coverage(zone,room){return zone===room.zone?1:zone==='rear'&&room.zone!=='rear'?.44:room.zone==='rear'?.40:.56}
 export function simulateTurn(s,emit){
- const d=s.incident,roles=Object.entries(s.crews).filter(([id])=>!s.commandBoard?.teams[id]?.relief),attack=roles.filter(([,r])=>r==='Attack').map(([id])=>({id,zone:attackZone(s.targets[id]),room:roomById(s.interior.targets[id])})),protect=roles.filter(([,r])=>r==='Exposure protection').map(([id])=>s.targets[id]==='protect-east'?'east':'west'),waterCrew=roles.some(([,r])=>r==='Water supply');
+ const d=s.incident,roles=Object.entries(s.crews).filter(([id])=>!s.commandBoard?.teams[id]?.relief&&!((s.safety?.teams[id]?.mayday)&&s.safety.teams[id].mayday.resolvedAt===null)),attack=roles.filter(([,r])=>r==='Attack').map(([id])=>({id,zone:attackZone(s.targets[id]),room:roomById(s.interior.targets[id])})),protect=roles.filter(([,r])=>r==='Exposure protection').map(([id])=>s.targets[id]==='protect-east'?'east':'west'),waterCrew=roles.some(([,r])=>r==='Water supply');
  const coord=s.flags.command&&s.flags.size&&s.flags.risk;
  if(waterCrew&&s.seed>=.72&&!d.supplyDipUsed&&s.time>=120){d.supplyDipUsed=true;d.supplyDipUntil=s.time+60;emit('Water supply: temporary game supply restriction. Reassess reserve and assignments.')}
  if(d.supplyDipUntil&&s.time===d.supplyDipUntil){emit('Water supply: temporary restriction cleared.');d.supplyDipUntil=0}
