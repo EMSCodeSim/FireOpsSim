@@ -14,6 +14,8 @@ export function tickTeams(s,isAvailable,emit){
  }
 }
 export function alertFor(message){
+ if(/MAYDAY —|PASS alarm —|CRITICAL AIR/.test(message))return 'Crew safety';
+ if(/LOW AIR alarm/.test(message))return 'Crew safety';
  if(/window has failed|roof failure indicated|Conditions deteriorating|Crew at the game workload limit/.test(message))return 'Critical condition';
  if(/fire has extended|exposure: rising/.test(message))return 'Fire spread / exposure';
  if(/temporary game supply restriction|temporary restriction cleared|reserve depleted|Crew workload rising/.test(message))return 'Resource change';
