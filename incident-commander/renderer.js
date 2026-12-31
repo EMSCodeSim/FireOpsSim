@@ -21,8 +21,7 @@ function building(m,x,y,w,d,h,style,main=false){
  let siding=style==='blue'?'#8799a2':style==='green'?'#9da99a':'#c9b697',roof=main?'#343b43':'#4d5256',trim='#ded8c9',front=y+d;
  m.box(x-.07,y-.07,.02,w+.14,d+.14,.31,'#79766d',MAT.concrete);
  m.box(x,y,.33,w,d,h-.33,siding,MAT.siding);
- m.box(x-.055,y-.055,.31,.14,d+.11,h-.31,trim,MAT.siding);
- m.box(x+w-.085,y-.055,.31,.14,d+.11,h-.31,trim,MAT.siding);
+ for(let px of [x-.055,x+w-.085])for(let py of [y-.055,front-.085])m.box(px,py,.31,.14,.14,h-.31,trim,MAT.siding);
  let over=.38, e=h+.06,rise=1.7,mid=y+d/2,lo=y-over,hi=front+over,L=x-over,R=x+w+over;
  m.face(V(L,lo,e),V(R,lo,e),V(R,mid,e+rise),V(L,mid,e+rise),roof,MAT.roof);
  m.face(V(R,hi,e),V(L,hi,e),V(L,mid,e+rise),V(R,mid,e+rise),roof,MAT.roof);
@@ -132,7 +131,7 @@ void main(){vec3 n=normalize(vN)*(gl_FrontFacing?1.:-1.);vec3 c=vC;float m=vM;fl
 const shadowVert=`attribute vec3 aPos;uniform mat4 uLight;void main(){gl_Position=uLight*vec4(aPos,1.);}`;
 const shadowFrag=`precision highp float;void main(){float d=gl_FragCoord.z;gl_FragColor=vec4(floor(d*255.)/255.,fract(d*255.),0.,1.);}`;
 const partVert=`attribute vec3 aPos;attribute vec3 aInfo;uniform mat4 uVP;uniform float uScale;varying vec3 vInfo;void main(){gl_Position=uVP*vec4(aPos,1.);gl_PointSize=clamp(aInfo.x*uScale/max(gl_Position.w,2.),2.,180.);vInfo=aInfo;}`;
-const partFrag=`precision mediump float;varying vec3 vInfo;void main(){vec2 p=gl_PointCoord*2.-1.;float d=length(p);if(d>1.)discard;float soft=pow(max(0.,1.-d*d),2.2);vec3 c;float a;if(vInfo.z<.5){float swirl=.89+.11*sin(p.x*12.+p.y*8.);c=mix(vec3(.19,.19,.20),vec3(.47,.46,.44),min(1.,d*.85+vInfo.y*.3));a=soft*vInfo.y*swirl;}else if(vInfo.z<1.5){float f=max(0.,1.-abs(p.x)*1.4-abs(p.y+.13)*.7);c=mix(vec3(1.,.17,.014),vec3(1.,.91,.31),pow(soft,2.));a=soft*f*vInfo.y;}else {c=vInfo.z<2.5?vec3(1.,.05,.025):vec3(.25,.65,1.);a=soft*vInfo.y;}gl_FragColor=vec4(c,a);}`;
+const partFrag=`precision mediump float;varying vec3 vInfo;void main(){vec2 p=gl_PointCoord*2.-1.;float d=length(p);if(d>1.)discard;float soft=pow(max(0.,1.-d*d),2.2);vec3 c;float a;if(vInfo.z<.5){float swirl=.86+.09*sin(p.x*11.+p.y*8.)+.05*cos(p.y*18.-p.x*3.);c=mix(vec3(.12,.13,.14),vec3(.49,.48,.46),min(1.,d*.93+vInfo.y*.10));a=soft*vInfo.y*swirl;}else if(vInfo.z<1.5){float f=max(0.,1.-abs(p.x)*1.4-abs(p.y+.13)*.7);c=mix(vec3(1.,.17,.014),vec3(1.,.91,.31),pow(soft,2.));a=soft*f*vInfo.y;}else {c=vInfo.z<2.5?vec3(1.,.05,.025):vec3(.25,.65,1.);a=soft*vInfo.y;}gl_FragColor=vec4(c,a);}`;
 function program(gl,v,f){let compile=(type,src)=>{let s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s};let p=gl.createProgram(),vs=compile(gl.VERTEX_SHADER,v),fs=compile(gl.FRAGMENT_SHADER,f);gl.attachShader(p,vs);gl.attachShader(p,fs);gl.linkProgram(p);gl.deleteShader(vs);gl.deleteShader(fs);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p));return p}
 export function createRenderer(fallback,available){
  let canvas=document.createElement('canvas');canvas.setAttribute('aria-hidden','true');canvas.style.cssText='position:absolute;inset:0;width:100%;height:100%;pointer-events:none';let gl=canvas.getContext('webgl',{alpha:false,antialias:true,depth:true,powerPreference:'low-power'});if(!gl)return null;
@@ -155,8 +154,8 @@ export function createRenderer(fallback,available){
   gl.bindFramebuffer(gl.FRAMEBUFFER,fbo);gl.viewport(0,0,1024,1024);gl.clearColor(1,1,1,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.disable(gl.BLEND);gl.useProgram(shadow);gl.uniformMatrix4fv(un(shadow,'uLight'),false,light);let a=attr(shadow,'aPos',3,40,0);gl.drawArrays(gl.TRIANGLES,0,count);clearAttrs([a]);gl.bindFramebuffer(gl.FRAMEBUFFER,null);
  }
  function particles(state,t,eye,VP,H){let a=[],time=t/1000,fire=state.fire/100,smoke=state.smoke/100,addP=(x,y,z,s,opacity,kind)=>a.push({p:[x,y,z,s,opacity,kind],d:(x-eye[0])**2+(y-eye[1])**2+(z-eye[2])**2});
- if(smoke>.01)for(let i=0;i<70;i++){let p=(time*.11+i/70)%1,r=rng(i+12),s=rng(i+37);let z=4.5+p*8.5,x=-3.1+p*4.9+Math.sin(p*9+i*2.7)*(.25+p*.65),y=.8+p*1.6+(r-.5)*(1.1+p*2.6);addP(x,y,z,(.9+p*3.6)*(.7+s*.6),smoke*(.31+.29*(1-p))*(1-p*.78),0)}
- if(fire>.05)for(let i=0;i<28;i++){let p=(time*(.65+rng(i)*.8)+rng(i+44))%1,base=i%3===0?3.72:3.0;addP(-3.55+rng(i+81)*.85+Math.sin(p*5+i)*.15,1.67+p*.09,base+p*(.7+fire*1.35),(.44+.8*fire)*(1-p*.50),fire*(1-p*.65),1)}
+ if(smoke>.01)for(let i=0;i<86;i++){let p=(time*.105+i/86)%1,r=rng(i+12),s=rng(i+37);let z=3.75+p*9.4,x=-3.1+p*4.3+Math.sin(p*9+i*2.7)*(.25+p*.85),y=1.52-p*1.7+(r-.5)*(1.0+p*2.9);addP(x,y,z,(1.1+p*4.0)*(.7+s*.6),smoke*(.42+.35*(1-p))*(1-p*.75),0)}
+ if(fire>.05)for(let i=0;i<28;i++){let p=(time*(.65+rng(i)*.8)+rng(i+44))%1,base=i%3===0?3.70:3.02;addP(-3.55+rng(i+81)*.85+Math.sin(p*5+i)*.15,1.70+p*.14,base+p*(.8+fire*1.55),(.50+1.0*fire)*(1-p*.40),Math.min(1,fire*1.6)*(1-p*.60),1)}
  let blink=(Math.sin(time*12)>0)?1:.13;for(let [x,y,on] of [[-7.9,6.05,true],[2.3,10.5,true],[-15,10.5,available(state,'e2')],[7.7,6.05,available(state,'m1')]])if(on){addP(x+.54,y+.38,2.2,.63,.60*blink,2);addP(x+.88,y+1.55,2.2,.59,.53*(1.13-blink),3)}
  a.sort((x,y)=>y.d-x.d);let data=new Float32Array(a.flatMap(o=>o.p));gl.bindBuffer(gl.ARRAY_BUFFER,particleBuf);gl.bufferData(gl.ARRAY_BUFFER,data,gl.DYNAMIC_DRAW);gl.useProgram(part);gl.uniformMatrix4fv(un(part,'uVP'),false,VP);gl.uniform1f(un(part,'uScale'),H/(2*Math.tan(.40)));let ids=[attr(part,'aPos',3,24,0),attr(part,'aInfo',3,24,12)];gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);gl.drawArrays(gl.POINTS,0,a.length);gl.depthMask(true);gl.disable(gl.BLEND);clearAttrs(ids);
  }
