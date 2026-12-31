@@ -15,14 +15,14 @@ export const roomById=id=>ROOMS.find(r=>r.id===id);
 export const roomObservable=(inspections,r)=>r.zone==='rear'?inspections.includes('charlie'):r.zone==='west'?inspections.includes('alpha')||inspections.includes('delta'):inspections.includes('alpha')||inspections.includes('bravo');
 export function createIncident(seed){
  const origin=origins[Math.min(5,Math.floor(seed*6))],occupants=ROOMS.filter(r=>r.id!==origin),occupantRoom=occupants[Math.floor(rs(seed,2)*occupants.length)].id;
- const rooms=Object.fromEntries(ROOMS.map(r=>[r.id,{fire:r.id===origin?48+Math.floor(seed*12):0,smoke:r.id===origin?64:roomById(origin).neighbors.includes(r.id)?25+Math.floor(rs(seed,r.floor)*12):10,heat:0,windowFailed:false,searched:false,everBurned:r.id===origin}]));
+ const rooms=Object.fromEntries(ROOMS.map(r=>[r.id,{fire:r.id===origin?48+Math.floor(seed*12):0,smoke:r.id===origin?64:roomById(origin).neighbors.includes(r.id)?25+Math.floor(rs(seed,r.floor)*12):10,heat:0,windowFailed:false,searched:false,searchProgress:0,everBurned:r.id===origin}]));
  return {origin,occupantRoom,rooms,integrity:100,roofFailed:false,exposure:{west:0,east:0},exposureWarnings:{},waterRate:seed>=.72?18:28,supplyDipUntil:0,supplyDipUsed:false,wind:rs(seed,4)<.5?'east':'west',windShifted:false,clueGiven:false,peakFire:rooms[origin].fire,peakExposure:0,failedWindows:0,spreadCount:0,peakRooms:1};
 }
 export const attackZone=point=>point==='attack-bravo'?'east':point==='attack-charlie'?'rear':'west';
 export const searchZone=point=>point==='search-bravo'?'east':point==='search-charlie'?'rear':'west';
 function coverage(zone,room){return zone===room.zone?1:zone==='rear'&&room.zone!=='rear'?.44:room.zone==='rear'?.40:.56}
 export function simulateTurn(s,emit){
- const d=s.incident,roles=Object.entries(s.crews).filter(([id])=>!s.commandBoard?.teams[id]?.relief),attack=roles.filter(([,r])=>r==='Attack').map(([id])=>attackZone(s.targets[id])),protect=roles.filter(([,r])=>r==='Exposure protection').map(([id])=>s.targets[id]==='protect-east'?'east':'west'),waterCrew=roles.some(([,r])=>r==='Water supply');
+ const d=s.incident,roles=Object.entries(s.crews).filter(([id])=>!s.commandBoard?.teams[id]?.relief),attack=roles.filter(([,r])=>r==='Attack').map(([id])=>({id,zone:attackZone(s.targets[id]),room:roomById(s.interior.targets[id])})),protect=roles.filter(([,r])=>r==='Exposure protection').map(([id])=>s.targets[id]==='protect-east'?'east':'west'),waterCrew=roles.some(([,r])=>r==='Water supply');
  const coord=s.flags.command&&s.flags.size&&s.flags.risk;
  if(waterCrew&&s.seed>=.72&&!d.supplyDipUsed&&s.time>=120){d.supplyDipUsed=true;d.supplyDipUntil=s.time+60;emit('Water supply: temporary game supply restriction. Reassess reserve and assignments.')}
  if(d.supplyDipUntil&&s.time===d.supplyDipUntil){emit('Water supply: temporary restriction cleared.');d.supplyDipUntil=0}
@@ -33,7 +33,7 @@ export function simulateTurn(s,emit){
  for(let r of ROOMS){
   let v=d.rooms[r.id],before=old[r.id],adj=r.neighbors.map(id=>old[id]),neighbor=Math.max(...adj.map(x=>x.fire)),adjSmoke=Math.max(...adj.map(x=>x.smoke)),growth=before.fire>0?5+before.fire*.065:0;
   let spread=Math.max(0,neighbor-44)*.17;if(before.fire===0&&spread<3)spread=0;
-  let suppression=attack.reduce((sum,zone)=>sum+coverage(zone,r)*(coord?26:17),0)*factor;
+  let suppression=attack.reduce((sum,a)=>sum+(a.room?(a.room.id===r.id?1.2:a.room.neighbors.includes(r.id)?(a.room.floor===r.floor?.3:.17):.08):coverage(a.zone,r))*(coord?26:17),0)*factor;
   v.fire=round(before.fire+growth+spread-suppression);if(v.fire<2.5)v.fire=0;
   v.smoke=round(before.smoke+(v.fire>0?5+v.fire*.13:-9)+Math.max(0,adjSmoke-before.smoke)*.19-suppression*.31);
   v.heat+=Math.max(0,v.fire-48);if(!v.windowFailed&&(v.fire>=84||v.heat>=125)){v.windowFailed=true;d.failedWindows++;emit(r.name+': a window has failed in the game. Conditions have changed.')}
@@ -50,13 +50,19 @@ export function simulateTurn(s,emit){
  }
  d.peakFire=Math.max(d.peakFire,maxFire);d.peakExposure=Math.max(d.peakExposure,...Object.values(d.exposure));d.peakRooms=Math.max(d.peakRooms,Object.values(d.rooms).filter(r=>r.fire>=7).length);
  s.fire=Math.round(maxFire);s.smoke=Math.round(Math.max(...Object.values(d.rooms).map(r=>r.smoke)));
- if(!s.flags.search){
-  let zone=roles.find(([,r])=>r==='Search'),remaining=ROOMS.filter(r=>!d.rooms[r.id].searched);
-  if(zone&&coord){let z=searchZone(s.targets[zone[0]]);remaining.sort((a,b)=>(b.zone===z)-(a.zone===z)||a.floor-b.floor);let budget=s.fire>80?1:2;
-   for(let r of remaining.slice(0,budget)){d.rooms[r.id].searched=true;s.search=Math.round(Object.values(d.rooms).filter(r=>r.searched).length/ROOMS.length*100);emit('Search update: '+r.name+'. '+(r.id===d.occupantRoom?'Occupant located; exterior transfer initiated.':'No reported occupant located.'));if(r.id===d.occupantRoom){s.flags.search=true;break}}
-  }
-  if(!s.flags.search){let r=d.rooms[d.occupantRoom];s.occupant=round(s.occupant-2-r.smoke*.06-r.fire*.035)}
+ // A targeted room order is reported after the next simulation turn. Exterior
+ // orders retain their original automatic compartment behavior.
+ for(let a of attack){if(a.room){let id=a.room.id;if(s.interior.positions[a.id]!==id)emit('Room report: '+a.room.name+' — attack crew working in assigned game compartment.');s.interior.positions[a.id]=id;s.interior.reports[id]=true}}
+ function completeSearch(r,id){let v=d.rooms[r.id];v.searched=true;v.searchProgress=100;s.interior.reports[r.id]=true;s.interior.positions[id]=r.id;s.search=Math.round(Object.values(d.rooms).filter(r=>r.searched).length/ROOMS.length*100);let located=r.id===d.occupantRoom&&!s.flags.search;if(located)s.flags.search=true;emit('Search update: '+r.name+'. '+(located?'Occupant located; exterior transfer initiated.':'No reported occupant located.'));return located}
+ for(let [id,role] of roles.filter(([,role])=>role==='Search')){
+  if(!coord)continue;
+  let target=roomById(s.interior.targets[id]);
+  if(target){let v=d.rooms[target.id];if(v.searched)continue;s.interior.positions[id]=target.id;s.interior.reports[target.id]=true;v.searchProgress=Math.min(100,v.searchProgress+(v.smoke>=70?50:100));
+   if(v.searchProgress>=100)completeSearch(target,id);else emit('Search update: '+target.name+' — search in progress.');}
+  else if(!s.flags.search){let remaining=ROOMS.filter(r=>!d.rooms[r.id].searched),z=searchZone(s.targets[id]);remaining.sort((a,b)=>(b.zone===z)-(a.zone===z)||a.floor-b.floor);let budget=s.fire>80?1:2;
+   for(let r of remaining.slice(0,budget)){if(completeSearch(r,id))break}}
  }
+ if(!s.flags.search){let r=d.rooms[d.occupantRoom];s.occupant=round(s.occupant-2-r.smoke*.06-r.fire*.035)}
  if(s.flags.search&&roles.some(([,r])=>r==='Medical care')&&!s.flags.medical){s.treatment+=50;if(s.treatment>=100){s.flags.medical=true;emit('Medic 1: Occupant assessed and transferred to medical care.')}}
  if(s.fire<=5&&Math.max(...Object.values(d.exposure))<55&&!s.flags.control){s.flags.control=true;emit('Crews report fire conditions controlled in the game.')}
  else if(s.fire>5||Math.max(...Object.values(d.exposure))>=55)s.flags.control=false;
