@@ -1,0 +1,14 @@
+name: Daily HazMat Quiz checks
+on:
+  pull_request:
+  push:
+    branches: [main]
+jobs:
+  hazmat-quiz:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node tools/test-daily-hazmat-quiz.mjs
