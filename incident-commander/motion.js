@@ -29,13 +29,14 @@ export function createAnimator(available,reduced=false){let current=null,track={
     let pos=at(tr.track,t);frame.people.push({id,j,role,...pos,step:pos.moving?(t/540+j*.4)%1:0});frame.animating||=pos.moving;
     if(role==='Attack'||role==='Water supply'||role==='Exposure protection'){let key=role==='Water supply'?'water':'attack';frame.hose[key]=Math.max(frame.hose[key],pos.progress);lineProgress=Math.max(lineProgress,pos.progress)}
    }
-   if(role==='Attack'||role==='Water supply'||role==='Exposure protection'){const point=pointById(state.targets?.[id])||defaultPoint(role);if(point)frame.lines.push({id,role,progress:lineProgress,truck:[truck.x,truck.y],target:point.xyz})}
+   if(role==='Attack'||role==='Water supply'||role==='Exposure protection'){const point=pointById(state.targets?.[id])||defaultPoint(role);if(point)frame.lines.push({id,role,progress:lineProgress,truck:[truck.x,truck.y],target:point.xyz,active:!state.commandBoard?.teams[id]?.relief})}
   }
   if(state.flags.search){if(!rescue){let pts=[[.08,2.15],[.08,3.22],[6.4,3.22]];rescue=makeTrack(pts,t,reduced?0:3500);rescueLeg='search'}
    if(state.flags.medical&&rescueLeg!=='medical'){let p=at(rescue,t);rescue=makeTrack([[p.x,p.y],[6.4,3.22],[6.4,5.1],[unitPosition(state,'m1')[0]+.35,unitPosition(state,'m1')[1]+2.10]],t,reduced?0:3500);rescueLeg='medical'}let p=at(rescue,t);frame.rescue={...p,transferred:rescueLeg==='medical'};frame.animating||=p.moving;
   }
-  frame.waterActive=frame.hose.attack>.96&&state.water>0&&state.fire>5&&!state.ended;lastFrame=frame;return frame;
+  frame.waterActive=frame.lines.some(l=>l.role!=='Water supply'&&l.progress>.96&&l.active!==false)&&state.water>0&&state.fire>5&&!state.ended;lastFrame=frame;return frame;
  }
  return {update};
 }
 export function hosePath(points,progress){let total=0,lens=[];for(let i=1;i<points.length;i++){let a=points[i-1],b=points[i],d=Math.hypot(...b.map((x,j)=>x-a[j]));lens.push(d);total+=d}let remaining=total*clamp(progress),out=[points[0]];for(let i=0;i<lens.length&&remaining>0;i++){if(remaining>=lens[i]){out.push(points[i+1]);remaining-=lens[i]}else{let p=remaining/lens[i];out.push(points[i].map((x,j)=>lerp(x,points[i+1][j],p)));break}}return out}
+
