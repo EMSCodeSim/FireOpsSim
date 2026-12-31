@@ -29,7 +29,7 @@ export function simulateTurn(s,emit){
  if(s.time>=90&&s.seed>=.45&&!d.windShifted){d.windShifted=true;d.wind=d.wind==='east'?'west':'east';emit('Conditions update: wind direction has shifted; observe the smoke and exposures.')}
  if(s.time>=60&&!d.clueGiven&&!s.flags.search){d.clueGiven=true;let r=roomById(d.occupantRoom);emit('Dispatch update: caller reports a possible occupant on the '+(r.floor===2?'upper':'lower')+' floor, '+r.zone+' area. Information unconfirmed.')}
  const inflow=waterCrew?(d.supplyDipUntil?Math.floor(d.waterRate*.45):d.waterRate):0,demand=attack.length*(18+(s.fire>75?4:0))+protect.length*12,available=s.water+inflow,factor=demand?Math.min(1,available/demand):0;
- s.water=round(available-demand);const old=Object.fromEntries(ROOMS.map(r=>[r.id,{...d.rooms[r.id]}]));
+ s.water=round(available-demand);s.interior.flow={};s.interior.searchActivity={};const old=Object.fromEntries(ROOMS.map(r=>[r.id,{...d.rooms[r.id]}]));
  for(let r of ROOMS){
   let v=d.rooms[r.id],before=old[r.id],adj=r.neighbors.map(id=>old[id]),neighbor=Math.max(...adj.map(x=>x.fire)),adjSmoke=Math.max(...adj.map(x=>x.smoke)),growth=before.fire>0?5+before.fire*.065:0;
   let spread=Math.max(0,neighbor-44)*.17;if(before.fire===0&&spread<3)spread=0;
@@ -52,12 +52,12 @@ export function simulateTurn(s,emit){
  s.fire=Math.round(maxFire);s.smoke=Math.round(Math.max(...Object.values(d.rooms).map(r=>r.smoke)));
  // A targeted room order is reported after the next simulation turn. Exterior
  // orders retain their original automatic compartment behavior.
- for(let a of attack){if(a.room){let id=a.room.id;if(s.interior.positions[a.id]!==id)emit('Room report: '+a.room.name+' — attack crew working in assigned game compartment.');s.interior.positions[a.id]=id;s.interior.reports[id]=true}}
- function completeSearch(r,id){let v=d.rooms[r.id];v.searched=true;v.searchProgress=100;s.interior.reports[r.id]=true;s.interior.positions[id]=r.id;s.search=Math.round(Object.values(d.rooms).filter(r=>r.searched).length/ROOMS.length*100);let located=r.id===d.occupantRoom&&!s.flags.search;if(located)s.flags.search=true;emit('Search update: '+r.name+'. '+(located?'Occupant located; exterior transfer initiated.':'No reported occupant located.'));return located}
+ for(let a of attack){if(a.room){let id=a.room.id;if(s.interior.positions[a.id]!==id)emit('Room report: '+a.room.name+' — attack crew working in assigned game compartment.');s.interior.positions[a.id]=id;s.interior.reports[id]=true;s.interior.flow[a.id]={room:id,factor:old[id].fire>0?factor:0,time:s.time}}}
+ function completeSearch(r,id){let v=d.rooms[r.id];v.searched=true;v.searchProgress=100;s.interior.reports[r.id]=true;s.interior.positions[id]=r.id;s.search=Math.round(Object.values(d.rooms).filter(r=>r.searched).length/ROOMS.length*100);let located=r.id===d.occupantRoom&&!s.flags.search;s.interior.searchActivity[id]={room:r.id,time:s.time,progress:100};if(located){s.flags.search=true;s.interior.rescue={room:r.id,crew:id,time:s.time}}emit('Search update: '+r.name+'. '+(located?'Occupant located; exterior transfer initiated.':'No reported occupant located.'));return located}
  for(let [id,role] of roles.filter(([,role])=>role==='Search')){
   if(!coord)continue;
   let target=roomById(s.interior.targets[id]);
-  if(target){let v=d.rooms[target.id];if(v.searched)continue;s.interior.positions[id]=target.id;s.interior.reports[target.id]=true;v.searchProgress=Math.min(100,v.searchProgress+(v.smoke>=70?50:100));
+  if(target){let v=d.rooms[target.id];if(v.searched)continue;s.interior.positions[id]=target.id;s.interior.reports[target.id]=true;v.searchProgress=Math.min(100,v.searchProgress+(v.smoke>=70?50:100));s.interior.searchActivity[id]={room:target.id,time:s.time,progress:v.searchProgress};
    if(v.searchProgress>=100)completeSearch(target,id);else emit('Search update: '+target.name+' — search in progress.');}
   else if(!s.flags.search){let remaining=ROOMS.filter(r=>!d.rooms[r.id].searched),z=searchZone(s.targets[id]);remaining.sort((a,b)=>(b.zone===z)-(a.zone===z)||a.floor-b.floor);let budget=s.fire>80?1:2;
    for(let r of remaining.slice(0,budget)){if(completeSearch(r,id))break}}
