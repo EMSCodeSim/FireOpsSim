@@ -68,3 +68,15 @@ for(const seed of [0,.16,.25,.4,.5,.66,.75,.9,.999]){
  assert(assignRoom(tic,'e1','Attack',other.id));advance(tic);own=anim.update(tic,victim.floor,200)[0];assert.equal(occupantForPOV(tic,victim.floor,own),null);assert(!buildCrewWorld(tic,victim.floor,other.id,[],100,own).filter((_,i)=>i%10===9).includes(TIC_MATERIAL.skin));
 }
 console.log('PASS TIC occupant geometry, confirmed room only, both floors, no moving/relief reveal, extraction removal and no simulation mutation.');
+
+import {clampPitch,PITCH_LIMIT,ceilingConditions} from '../incident-commander/crew-camera.js';
+const helmet=create(.1),ha=createInteriorAnimator(true),hr=ROOMS.find(r=>r.id===helmet.incident.origin);
+assert.equal(ceilingConditions(helmet,'e1'),null);assert(assignRoom(helmet,'e1','Attack',hr.id));assert.equal(ceilingConditions(helmet,'e1'),null);advance(helmet);
+let hcrew=ha.update(helmet,hr.floor,0)[0],hstate=JSON.stringify(helmet),headings=[-Math.PI,0,Math.PI/2,Math.PI],pitches=[-10,-PITCH_LIMIT,-.4,0,.4,PITCH_LIMIT,10,NaN];
+for(let yaw of headings)for(let pitch of pitches){let pose=cameraPose(hcrew,yaw,pitch);assert(pose.forward.every(Number.isFinite));assert(Math.abs(Math.hypot(...pose.forward)-1)<.00001);assert.deepEqual(pose.eye,cameraPose(hcrew).eye);assert(Math.abs(pose.pitch)<=PITCH_LIMIT);assert.equal(pose.pitch,clampPitch(pitch))}
+assert(cameraPose(hcrew,0,.7).forward[2]>0);assert(cameraPose(hcrew,0,-.7).forward[2]<0);assert.equal(cameraPose(hcrew).forward[2],0);assert.equal(clampPitch(Infinity),0);assert.equal(JSON.stringify(helmet),hstate);
+let ceil=ceilingConditions(helmet,'e1');assert(ceil&&ceil.heat>=0&&ceil.heat<=1);
+helmet.incident.rooms[hr.id].fire=95;helmet.incident.rooms[hr.id].smoke=95;assert.equal(ceilingConditions(helmet,'e1').label,'High');assert(ceilingConditions(helmet,'e1').heat>ceil.heat);
+helmet.incident.rooms[hr.id].fire=0;helmet.incident.rooms[hr.id].smoke=5;assert.equal(ceilingConditions(helmet,'e1').label,'Low');assert(ceilingConditions(helmet,'e1').heat<ceil.heat);
+assert(buildCrewWorld(helmet,hr.floor,hr.id,[],0,hcrew).filter((_,i)=>i%10===9).includes(20));assert(assign(helmet,'e1','Rehab'));assert.equal(ceilingConditions(helmet,'e1'),null);
+console.log('PASS helmet pitch limits, unit vectors, fixed crew eye, ceiling material, condition changes, unconfirmed and withdrawn crew gating.');
