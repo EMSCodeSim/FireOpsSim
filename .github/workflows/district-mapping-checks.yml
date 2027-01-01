@@ -1,0 +1,30 @@
+name: District mapping checks
+on:
+  pull_request:
+    paths:
+      - 'district-mapping-academy.*'
+      - 'tools/fixtures/district-road-snapshot.json'
+      - 'js/district-mapping-*.js'
+      - 'tools/test-district-mapping*'
+      - '.github/workflows/district-mapping-checks.yml'
+      - 'netlify.toml'
+      - '_headers'
+      - 'netlify/functions/district-location.mjs'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: node tools/test-district-mapping.mjs
+      - run: pip install playwright==1.56.0
+      - run: python -m playwright install --with-deps chromium
+      - run: python tools/test-district-mapping-browser.py

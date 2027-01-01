@@ -1,0 +1,50 @@
+/* Compact, accessible first-contact pattern for training destinations. */
+.rr-training-return{display:block;width:min(100% - 28px,1180px);margin:0 auto;padding:9px 0;color:#40637b;font-size:.86rem;font-weight:700;line-height:1.4}
+.rr-training-return a{display:inline-flex;align-items:center;gap:.4rem;min-height:36px;color:#294f6a;text-decoration:underline;text-underline-offset:3px}
+.rr-training-return a:focus-visible{outline:3px solid #b91c1c;outline-offset:3px;border-radius:3px}
+.rr-lesson-figure{margin:12px 0 16px;padding:12px;background:#f5f8fc;color:#172b3d;border:1px solid #cbd5e1;border-radius:14px}
+.rr-lesson-figure svg{display:block;width:100%;height:auto;max-width:420px;margin:0 auto;overflow:visible;font:700 12px system-ui,sans-serif}
+.rr-lesson-figure figcaption{font-size:.88rem;line-height:1.45;color:#3b5266;margin-top:9px}
+.rr-lesson-figure .rr-line{fill:none;stroke:#286d8d;stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
+.rr-lesson-figure .rr-thin{fill:none;stroke:#64748b;stroke-width:1.5;stroke-linecap:round}
+.rr-lesson-figure .rr-node{fill:#fff;stroke:#637d90;stroke-width:1.4}
+.rr-lesson-figure .rr-accent{fill:#dceef5;stroke:#286d8d;stroke-width:1.7}
+.rr-lesson-figure text{fill:#172b3d}.rr-lesson-figure .rr-muted{fill:#42576c;font-size:10px;font-weight:600}
+.rr-practice{border-left:4px solid #c24136;background:#fdf5ef;color:#3d2c27;padding:12px 14px;border-radius:8px;margin:12px 0}
+.rr-practice strong{color:#782c27}.rr-practice p{margin:.3rem 0 0;line-height:1.45;font-size:.95rem}
+.rr-guide-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
+.rr-guide-steps>div{border:1px solid #cbd5e1;background:white;color:#172b3d;padding:10px;border-radius:10px;text-align:center;font-size:.86rem;line-height:1.3;min-width:0}
+.rr-guide-steps b{display:block;font-size:.71rem;letter-spacing:.06em;color:#a12f27;text-transform:uppercase;margin-bottom:4px}
+.rr-training-page [data-output]{scroll-margin-top:12px}
+.rr-training-page .calc-error{border-color:#ad3027;color:#a12b24;background:#fff2ed}
+@media(max-width:620px){
+ .rr-training-page main>section:is(.hero,.subhero,.fd-hero,.fun-hero,.companion-hero,.instructor-hero,.stage-hero,.directory-hero,.dt-hero){padding:18px 0!important;min-height:0!important}
+ .rr-training-page main>section:is(.hero,.subhero,.fd-hero,.fun-hero,.companion-hero,.instructor-hero,.stage-hero,.directory-hero,.dt-hero) :is(.hero-grid,.stage-hero-grid,.instructor-hero-grid){padding:0!important;gap:12px!important;min-height:0!important}
+ .rr-training-page main>section:is(.hero,.subhero,.fd-hero,.fun-hero,.companion-hero,.instructor-hero,.stage-hero,.directory-hero,.dt-hero) h1{font-size:clamp(25px,7.5vw,34px)!important;line-height:1.12!important;margin:.3rem 0 .55rem!important}
+ .rr-training-page main>section:is(.hero,.subhero,.fd-hero,.fun-hero,.companion-hero,.instructor-hero,.stage-hero,.directory-hero,.dt-hero) p{font-size:.92rem;line-height:1.42;margin:.35rem 0}
+ .rr-training-page main>section:is(.hero,.subhero,.fd-hero,.fun-hero,.companion-hero,.instructor-hero,.stage-hero,.directory-hero,.dt-hero) .hero-actions{gap:7px;margin:12px 0 0}
+ .rr-training-page main>section:is(.hero,.subhero,.fd-hero,.fun-hero,.companion-hero,.instructor-hero,.stage-hero,.directory-hero,.dt-hero) .button{min-height:44px;padding:10px 12px}
+ .rr-training-page main>.section{padding-block:22px}
+ .rr-training-return{padding:3px 0}
+ .rr-training-page .fields.two-col{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .rr-training-page .fields.two-col input{min-width:0;width:100%}
+}
+@media(max-width:345px){.rr-training-page .fields.two-col{grid-template-columns:1fr}.rr-guide-steps{grid-template-columns:1fr;text-align:left}}
+@media print{.rr-training-return{display:none!important}.rr-lesson-figure,.rr-practice{break-inside:avoid}}
+/* The letter-state marks add a non-color clue without taking extra board space. */
+.rr-training-page .fw-cell{position:relative}
+.rr-training-page .fw-cell.hit::after,.rr-training-page .fw-cell.close::after,.rr-training-page .fw-cell.miss::after{position:absolute;right:3px;bottom:0;font-size:.68rem;line-height:1.2;font-weight:800}
+.rr-training-page .fw-cell.hit::after{content:'✓'}.rr-training-page .fw-cell.close::after{content:'↔'}.rr-training-page .fw-cell.miss::after{content:'×'}
+.rr-training-page .fw-cell.close{color:#172b3d}
+.rr-training-page .copy-result:disabled{opacity:.55;cursor:not-allowed}
+@media(max-width:620px){.rr-training-page main>.seo-hero{padding:18px 0!important}.rr-training-page main>.seo-hero h1{font-size:clamp(25px,7.5vw,34px)!important;line-height:1.13!important}}
+
+.rr-training-page #saveContext[hidden]{display:none!important}
+/* Connected learning design: a consistent return control and calmer instructional cards. */
+.rr-training-return a{min-height:44px;padding:7px 12px;background:#fff2e9;color:#8d352b;border:1px solid #dfb6a4;border-radius:9px;font-weight:750;text-decoration:none}
+.rr-training-return a:hover{background:#fce5d7;text-decoration:underline;text-underline-offset:3px}
+.rr-training-page main>section:is(.hero,.subhero,.fd-hero,.fun-hero,.companion-hero,.instructor-hero,.stage-hero,.directory-hero,.dt-hero,.seo-hero) h1{letter-spacing:-.025em;text-wrap:balance}
+.rr-training-page :is(.drill,.study-card,.guide-card,.tool-card,.rr-lesson-figure,.rr-practice){border-radius:14px;box-shadow:0 5px 18px #301e260b}
+.rr-training-page .rr-lesson-figure{background:#f9fafc;border-color:#c9d6e0}
+.rr-training-page .rr-practice{background:#fff2e9;border-left-color:#8d352b}
+.rr-training-page :is(a,button,input,select,summary):focus-visible{outline:3px solid #a34d3d;outline-offset:3px}

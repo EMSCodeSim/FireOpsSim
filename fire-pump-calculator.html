@@ -30,8 +30,8 @@
   "url": "https://fireopscalc.com/"
 }
 </script>
-<link rel="stylesheet" href="/site-shell.css"><script defer src="/site-shell.js"></script></head>
-<body class="site-refresh">
+<link rel="stylesheet" href="/site-shell.css"><script defer src="/site-shell.js"></script><link rel="stylesheet" href="/roadmap-training-quality.css"></head>
+<body class="rr-training-page site-refresh">
 <a class="skip-link" href="#main">Skip to main content</a>
 <header class="site-header" id="top">
   <nav class="nav shell" aria-label="Main navigation">
@@ -51,17 +51,18 @@
     </div>
   </nav>
 </header>
-<main id="main">
+<main id="main"><nav class="rr-training-return" aria-label="Training navigation"><a href="/roadmap/#driver"><span aria-hidden="true">←</span> Roadmap training hub</a></nav>
 <section class="subhero"><div class="shell"><p class="eyebrow">Pump math</p><h1>Fire Pump Pressure Calculator</h1><p>Calculate pump discharge pressure using nozzle pressure, hose friction loss, elevation, and appliance loss.</p><div class="hero-actions"><a class="button primary" href="#calculator">Use Calculator</a><a class="button secondary" href="https://fireopscalc.com/">Open FireOps Calc</a></div></div></section>
 <section id="calculator" class="section shell two-column">
   <article class="quick-tool full-tool" data-calc="pdp"><h2>Quick PDP calculator</h2><p>Use the standard training formula: PDP = NP + FL ± elevation + appliance loss.</p>
     <div class="fields two-col"><label>Nozzle pressure PSI<input type="number" data-field="np" value="50"></label><label>Flow GPM<input type="number" data-field="gpm" value="185"></label><label>Hose C-value<input type="number" step="0.1" data-field="c" value="15.5"></label><label>Hose length ft<input type="number" data-field="length" value="200"></label><label>Elevation PSI<input type="number" data-field="elev" value="0"></label><label>Appliance loss PSI<input type="number" data-field="app" value="0"></label></div>
     <output class="calc-output" data-output>156 PSI PDP</output>
   </article>
-  <aside class="content-card"><h2>Pump pressure formula</h2><p>Pump discharge pressure is calculated by adding nozzle pressure, total friction loss, appliance loss, and elevation pressure.</p><ul><li>PDP = NP + FL ± elevation + appliance loss</li><li>Friction loss is calculated for the full hose length</li><li>Use the highest-pressure branch when supplying a wye</li></ul><div class="review-box"><strong>Firefighter reviewed</strong><p>Created for training by an experienced firefighter, paramedic, and fire-service instructor.</p><p>Last reviewed: July 2026</p></div><a class="button primary" href="https://fireopscalc.com/">Open full FireOps Calc</a></aside>
+  <aside class="content-card"><h2>Pump pressure formula</h2><figure class="rr-lesson-figure"><svg viewBox="0 0 320 146" role="img" aria-label="Schematic of a pump connected to a hose and nozzle, showing pressure lost along the hose."><rect class="rr-node" x="9" y="35" width="82" height="50" rx="7"/><circle class="rr-accent" cx="50" cy="60" r="13"/><path class="rr-thin" d="M50 60l8 -7"/><path class="rr-line" d="M91 60H237"/><path class="rr-thin" d="M120 50v20m24-20v20m24-20v20m24-20v20m24-20v20"/><path class="rr-accent" d="M237 49h20l12 7v8l-12 7h-20z"/><path class="rr-thin" d="M272 60l29-14m-29 14h32m-32 0l29 14"/><text x="50" y="20" text-anchor="middle">Pump</text><text x="163" y="36" text-anchor="middle">Hose loss</text><text x="262" y="20" text-anchor="middle">Nozzle</text><text x="160" y="110" text-anchor="middle">Discharge = nozzle + losses</text><text class="rr-muted" x="160" y="129" text-anchor="middle">Include signed elevation and appliance loss</text></svg><figcaption>The pressure at the pump and the pressure at the nozzle are different. In this simplified training model, the hose, elevation and appliances account for the difference.</figcaption></figure><div class="rr-practice"><strong>Try it</strong><p>Keep the nozzle and flow entries fixed, then change the example hose length. Predict the direction of the friction-loss change before checking the result.</p></div><p>Pump discharge pressure is calculated by adding nozzle pressure, total friction loss, appliance loss, and elevation pressure.</p><ul><li>PDP = NP + FL ± elevation + appliance loss</li><li>Friction loss is calculated for the full hose length</li><li>Use the highest-pressure branch when supplying a wye</li></ul><div class="review-box"><strong>Firefighter reviewed</strong><p>Created for training by an experienced firefighter, paramedic, and fire-service instructor.</p><p>Last reviewed: July 2026</p></div><a class="button primary" href="https://fireopscalc.com/">Open full FireOps Calc</a></aside>
 </section>
 <section class="section shell"><div class="section-heading"><p class="eyebrow">Related tools</p><h2>Continue pump math practice.</h2></div><div class="tool-board simple-board"><a class="tool-card" href="/friction-loss-calculator.html"><span>Calculator</span><strong>Friction Loss Calculator</strong><p>Calculate hose friction loss using C × Q².</p></a><a class="tool-card" href="/standpipe-fdc-calculator.html"><span>High-Rise</span><strong>Standpipe / FDC Calculator</strong><p>Practice elevation and standpipe support pressure.</p></a><a class="tool-card" href="/fire-pump-training-scenarios.html"><span>Practice</span><strong>FirePumpSim Scenarios</strong><p>Apply the math in visual training scenarios.</p></a></div></section>
 <div class="notice"><strong>Training note:</strong> These web tools are for education, practice, and estimating. Use your department SOPs, instructor direction, and manufacturer guidance for live operations.</div>
+<section class="section shell" aria-label="FirePumpSim training companion"><div class="section-heading"><p class="eyebrow">Continue your training</p><h2>Practice with FirePumpSim</h2><p>Apply pump concepts in visual training scenarios and daily challenges. Follow department SOPs and instructor guidance.</p><a class="button primary" href="https://firepumpsim.com/?utm_source=fireopssim&amp;utm_medium=website&amp;utm_campaign=firepumpsim&amp;utm_content=pump_calculator">Explore FirePumpSim →</a></div></section>
 </main>
 <footer class="footer site-footer-refresh">
   <div class="shell footer-grid">

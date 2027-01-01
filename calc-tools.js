@@ -10,17 +10,36 @@
     const el = box.querySelector(`[data-field="${name}"]`);
     return el ? el.value : fallback;
   };
+  const escapeText = value => String(value).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
   function result(out, headline, details=[], note=''){
     out.classList.remove('calc-error');
-    const detailHtml = details.length ? `<ul class="result-details">${details.map(d=>`<li>${d}</li>`).join('')}</ul>` : '';
-    const noteHtml = note ? `<small class="result-note">${note}</small>` : '';
-    out.innerHTML = `<strong>${headline}</strong>${detailHtml}${noteHtml}`;
+    const copy=out.parentElement.querySelector('.copy-result:not(.reset-result)'); if(copy)copy.disabled=false;
+    const detailHtml = details.length ? `<ul class="result-details">${details.map(d=>`<li>${escapeText(d)}</li>`).join('')}</ul>` : '';
+    const noteHtml = note ? `<small class="result-note">${escapeText(note)}</small>` : '';
+    out.innerHTML = `<strong>${escapeText(headline)}</strong>${detailHtml}${noteHtml}`;
   }
   function errorResult(out, message){
     out.classList.add('calc-error');
-    out.innerHTML = `<strong>Check the entered values</strong><small class="result-note">${message}</small>`;
+    const copy=out.parentElement.querySelector('.copy-result:not(.reset-result)'); if(copy)copy.disabled=true;
+    out.innerHTML = `<strong>Check the entered values</strong><small class="result-note">${escapeText(message)}</small>`;
   }
   function validate(box, type){
+    // Do not silently substitute defaults for missing training inputs.
+    if(['pdp','relay','standpipe','hydrant','scba'].includes(type)){
+      for(const el of box.querySelectorAll('input[type="number"][data-field]')){
+        if(el.value.trim()==='' || !Number.isFinite(Number(el.value)) || el.validity.badInput){
+          return 'Enter a valid number for '+(el.closest('label')?.textContent.trim()||el.dataset.field)+'.';
+        }
+      }
+      const positive = {pdp:['c','np'],relay:['c','drop'],standpipe:['np','perfloor'],hydrant:['static','flow'],scba:['start','reserve','rate']}[type];
+      const nonnegative = {pdp:['app'],relay:[],standpipe:['fl','system','floors','app'],hydrant:['target','residual'],scba:['factor']}[type];
+      for(const name of positive) if(num(box,name)<=0)return name+' must be greater than zero.';
+      for(const name of nonnegative) if(num(box,name)<0)return name+' cannot be negative.';
+      if(type==='scba'){
+        if(num(box,'reserve')>=num(box,'start'))return 'Starting pressure must be above the reserve input.';
+        if(num(box,'factor')>100)return 'Safety allowance must be between 0 and 100%.';
+      }
+    }
     const positiveFields = ['gpm','length','flow','tank','count','lines','eductor','radius','downwind','width','people','area','factor','height'];
     for(const name of positiveFields){
       const el = box.querySelector(`[data-field="${name}"]`);
@@ -174,7 +193,7 @@
       const raw = usable / rate;
       const adjusted = raw * (1 - factor/100);
       const turn = start - (usable/2);
-      result(out, `${fmt(adjusted)} min estimated work time`, [`Usable pressure = ${fmt(start)} - ${fmt(reserve)} = ${fmt(usable)} PSI`, `Raw time = ${fmt(usable)} ÷ ${fmt(rate)} = ${fixed(raw,1)} min`, `Turn-around planning pressure near ${fmt(turn)} PSI`], 'Training estimate only; use department air management policy and instructor direction.');
+      result(out, `${fmt(adjusted)} min theoretical modeled time`, [`Usable pressure = ${fmt(start)} - ${fmt(reserve)} = ${fmt(usable)} PSI`, `Raw time = ${fmt(usable)} ÷ ${fmt(rate)} = ${fixed(raw,1)} min`, `Model midpoint (not a turn-around decision): ${fmt(turn)} PSI`], 'Training estimate only; use department air management policy and instructor direction.');
     }
     if(type === 'ladder'){
       const height=num(box,'height',24), length=num(box,'length',28);
@@ -198,7 +217,7 @@
       result(out, `Inspection note`, [`Issue: ${val(box,'issue')}`, `Location: ${val(box,'location')}`, `Correction: ${val(box,'correction')}`, `Follow-up: ${val(box,'followup')}`]);
     }
     if(type === 'officer'){
-      result(out, `${val(box,'topic')}`, [`Time: ${val(box,'time')}`, `Objective: ${val(box,'objective')}`, `Evaluation: ${val(box,'eval')}`]);
+      result(out, `${val(box,'topic')}`, [`Time: ${val(box,'time')}`, `Objective: ${val(box,'objective')}`, `Discussion: ${val(box,'points')}`, `Evaluation: ${val(box,'eval')}`]);
     }
     if(type === 'convert'){
       const feet=num(box,'feet',100), gal=num(box,'gal',1000), psi=num(box,'psi',100);
@@ -288,7 +307,7 @@
     section.className = 'roadmap-handoff';
     section.dataset.roadmapHandoff = '';
     section.setAttribute('aria-labelledby','roadmap-handoff-title');
-    section.innerHTML = `<div class="shell"><div class="roadmap-handoff-card"><div><p class="section-kicker">Continue in Responder Roadmap</p><h2 id="roadmap-handoff-title">Turn practice into organized progress.</h2><p>Use the iPhone app for your personal Career Road, certifications, and department assignments. Training Captains use the dashboard to assign task books, manage rosters, and complete official evaluations.</p><small class="roadmap-handoff-note">FireOpsSim practice stays separate and never marks an official requirement complete.</small></div><div class="roadmap-handoff-actions"><a class="button primary" href="https://apps.apple.com/us/app/repsonder-roadmap/id6800092347" rel="noopener">Open iPhone App</a><a class="button secondary" href="https://responderroadmap.com">Department Dashboard</a></div></div></div>`;
+    section.innerHTML = `<div class="shell"><div class="roadmap-handoff-card"><div><p class="section-kicker">Continue in Responder Roadmap</p><h2 id="roadmap-handoff-title">Turn practice into organized progress.</h2><p>Use the iPhone or Android app for your personal Career Road, certifications, and department assignments. Training Captains use the dashboard to assign task books, manage rosters, and complete official evaluations.</p><small class="roadmap-handoff-note">FireOpsSim practice stays separate and never marks an official requirement complete.</small></div><div class="roadmap-handoff-actions"><a class="button primary" href="https://apps.apple.com/us/app/repsonder-roadmap/id6800092347" rel="noopener">Download on the App Store</a><a class="button primary" href="https://play.google.com/store/apps/details?id=com.responderroadmap.app">Get it on Google Play</a><a class="button secondary" href="https://responderroadmap.com">Department Dashboard</a></div></div></div>`;
     footer.before(section);
   }
 })();
