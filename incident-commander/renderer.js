@@ -209,3 +209,6 @@ export function createRenderer(fallback,available){
 }
 
 
+
+// Shared primitives for the separate interior cutaway camera.
+export {Mesh,multiply,look,perspective,firefighter,program,partVert,partFrag};
